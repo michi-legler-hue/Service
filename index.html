@@ -8,11 +8,11 @@
 :root{--bg:#f4f6f8;--card:#fff;--ink:#1c2630;--mut:#66727e;--line:#d9dfe5;--pri:#0b5cad;--pri2:#084a8d;--ok:#1b7f3b;--warn:#b26a00;--bad:#b3261e}
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
-header{background:var(--pri);color:#fff;padding:12px 16px;display:flex;gap:12px;align-items:center;position:sticky;top:0;z-index:5}
+header{background:var(--pri);color:#fff;padding:12px 16px;display:flex;gap:10px;align-items:center;position:sticky;top:0;z-index:5}
 header h1{font-size:18px;margin:0;flex:1}
 header button{background:rgba(255,255,255,.15);color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:15px;cursor:pointer}
 header button.on{background:#fff;color:var(--pri)}
-main{max-width:900px;margin:0 auto;padding:14px}
+main{max-width:960px;margin:0 auto;padding:14px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
 .card h2{font-size:15px;margin:0 0 10px;color:var(--pri);text-transform:uppercase;letter-spacing:.04em}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
@@ -24,19 +24,22 @@ input:focus,select:focus,textarea:focus{outline:2px solid var(--pri);border-colo
 .btn:hover{background:var(--pri2)}
 .btn.sec{background:#fff;color:var(--pri);border:1px solid var(--pri)}
 .btn.del{background:#fff;color:var(--bad);border:1px solid var(--bad)}
-.btn.sm{padding:6px 10px;font-size:14px}
+.btn.sm{padding:7px 11px;font-size:14px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .bar input{flex:1;min-width:180px}
+.bar select{width:auto}
 .item{display:flex;gap:10px;align-items:center;padding:12px;border-bottom:1px solid var(--line);cursor:pointer}
 .item:last-child{border-bottom:0}
 .item:hover{background:#f0f5fb}
 .item .main{flex:1;min-width:0}
 .item b{display:block}
 .item small{color:var(--mut)}
-.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;color:#fff}
-.t-Erledigt{background:var(--ok)}.t-Offen{background:var(--warn)}.t-Folgeeinsatz{background:var(--bad)}
-.mat{display:grid;grid-template-columns:1fr 90px 40px;gap:8px;margin-bottom:8px}
+.chk{width:22px;height:22px;flex:none;padding:0}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;font-weight:600;color:#fff;white-space:nowrap}
+.t-Erledigt{background:var(--ok)}.t-Offen{background:var(--warn)}.t-Folgeeinsatz{background:var(--bad)}.t-abg{background:#5b6b7a}
+.tags{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.mat{display:grid;grid-template-columns:1fr 64px 84px 40px;gap:8px;margin-bottom:8px}
 .photos{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .photos div{position:relative}
 .photos img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
@@ -46,7 +49,7 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
 .stick{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 10px;display:flex;gap:8px;flex-wrap:wrap}
 .hide{display:none!important}
 .hint{font-size:13px;color:var(--mut)}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:.25s;pointer-events:none;z-index:20}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:.25s;pointer-events:none;z-index:20;max-width:90%;text-align:center}
 #toast.show{opacity:1}
 </style>
 </head>
@@ -55,20 +58,39 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
   <h1>🛠 Servicebericht</h1>
   <button id="bList" class="on">Berichte</button>
   <button id="bNew">+ Neu</button>
+  <button id="bSet" title="Einstellungen">⚙</button>
 </header>
 <main>
 
-<!-- LISTE -->
+<!-- LISTE / VERWALTUNG -->
 <section id="vList">
   <div class="bar">
     <input id="q" type="search" placeholder="Suchen (Kunde, Techniker, Nr., Anlage …)">
-    <select id="fStatus" style="width:auto"><option value="">Alle Status</option><option>Offen</option><option>Erledigt</option><option>Folgeeinsatz</option></select>
+    <select id="fStatus"><option value="">Alle Status</option><option>Offen</option><option>Erledigt</option><option>Folgeeinsatz</option></select>
+    <select id="fAbr"><option value="">Abrechnung: alle</option><option value="offen">Nicht abgerechnet</option><option value="ja">Abgerechnet</option></select>
   </div>
+
+  <div class="card">
+    <h2>Abrechnung der markierten Berichte</h2>
+    <div class="row" style="margin-bottom:10px">
+      <label style="display:flex;gap:8px;align-items:center;margin:0;font-size:15px;color:var(--ink)"><input type="checkbox" id="chkAll" class="chk"> Alle angezeigten markieren</label>
+      <span class="hint" id="selInfo">0 markiert</span>
+    </div>
+    <div class="row">
+      <button class="btn sm" id="bInv">Rechnung + Servicebericht</button>
+      <button class="btn sec sm" id="bSage">CSV für Sage 100</button>
+      <button class="btn sec sm" id="bMark">Als abgerechnet markieren</button>
+      <button class="btn sec sm" id="bUnmark">Markierung zurücknehmen</button>
+    </div>
+    <p class="hint" style="margin:8px 0 0">Pro Kunde entsteht eine Rechnung. Danach „Als abgerechnet markieren“ nicht vergessen.</p>
+  </div>
+
   <div class="card" style="padding:0"><div id="list"></div></div>
+
   <div class="card">
     <h2>Daten</h2>
     <div class="row">
-      <button class="btn sec sm" id="bCsv">Excel/CSV-Export</button>
+      <button class="btn sec sm" id="bCsv">Excel/CSV-Export (alle Berichte)</button>
       <button class="btn sec sm" id="bBackup">Backup speichern (JSON)</button>
       <button class="btn sec sm" id="bImport">Backup laden</button>
       <input type="file" id="fImport" accept=".json,application/json" class="hide">
@@ -98,6 +120,7 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
       <h2>Kunde</h2>
       <div class="grid">
         <div><label>Kunde / Firma *</label><input id="kunde" required></div>
+        <div><label>Kundennummer (Sage)</label><input id="kundennr"></div>
         <div><label>Ansprechpartner</label><input id="ansprechpartner"></div>
         <div><label>Adresse / Einsatzort</label><input id="adresse"></div>
         <div><label>Telefon</label><input id="telefon" type="tel"></div>
@@ -134,6 +157,7 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
       <h2>Material</h2>
       <div id="mats"></div>
       <button type="button" class="btn sec sm" id="bMat">+ Position</button>
+      <p class="hint">Preis (netto, pro Stück) kann auch später im Büro ergänzt werden.</p>
     </div>
 
     <div class="card">
@@ -159,26 +183,67 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
     </div>
   </form>
 </section>
+
+<!-- EINSTELLUNGEN -->
+<section id="vSet" class="hide">
+  <div class="card">
+    <h2>Preise (netto)</h2>
+    <div class="grid">
+      <div><label>Stundensatz (€)</label><input id="s_std" type="number" step="0.01" min="0"></div>
+      <div><label>Anfahrt je km (€)</label><input id="s_km" type="number" step="0.01" min="0"></div>
+      <div><label>Umsatzsteuer (%)</label><input id="s_ust" type="number" step="0.1" min="0"></div>
+      <div><label>Arbeitszeit abrechnen</label>
+        <select id="s_rund"><option value="0">auf die Minute genau</option><option value="15">Viertelstunde aufrunden</option><option value="30">halbe Stunde aufrunden</option><option value="60">volle Stunde aufrunden</option></select></div>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Artikelnummern für Sage</h2>
+    <div class="grid">
+      <div><label>Arbeitszeit</label><input id="s_aArb"></div>
+      <div><label>Anfahrt</label><input id="s_aKm"></div>
+      <div><label>Material</label><input id="s_aMat"></div>
+    </div>
+    <p class="hint">Diese Nummern stehen in der Sage-CSV. Sie müssen in Sage als Artikel oder Leistung existieren.</p>
+  </div>
+  <div class="card">
+    <h2>Rechnungskopf</h2>
+    <label>Firma (Name, Anschrift, Kontakt, USt-IdNr., Bankverbindung – je Zeile)</label>
+    <textarea id="s_firma"></textarea>
+    <label style="margin-top:10px">Zahlungshinweis</label>
+    <textarea id="s_zahl" style="min-height:60px"></textarea>
+  </div>
+  <div class="stick"><button class="btn" id="bSetSave">Einstellungen speichern</button></div>
+</section>
 </main>
 <div id="toast"></div>
 
 <script>
 "use strict";
 const KEY='serviceberichte_v1', $=id=>document.getElementById(id);
-let reports=[], mode='lokal', cur=null, fotos=[], sigDirty=false;
+const DEF={std:0,km:0,ust:19,rund:0,aArb:'ARBEIT',aKm:'ANFAHRT',aMat:'MATERIAL',firma:'',zahl:'Zahlbar innerhalb von 14 Tagen ohne Abzug.'};
+let reports=[], settings={...DEF}, mode='lokal', cur=null, fotos=[], sigDirty=false, sel=new Set(), visible=[];
 
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtDate=d=>d?d.split('-').reverse().join('.'):'';
+const today=()=>new Date().toISOString().slice(0,10);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2200)}
+const num=v=>{const n=parseFloat(String(v??'').replace(',','.'));return isNaN(n)?0:n};
+const eur=n=>n.toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const dec=n=>(Math.round(n*100)/100).toFixed(2).replace('.',',');
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2600)}
 
 /* ---------- Speicher: Server (EXE) oder Browser (localStorage) ---------- */
 async function load(){
   try{
     const r=await fetch('api/reports',{cache:'no-store'});
-    if(r.ok&&(r.headers.get('content-type')||'').includes('json')){reports=await r.json()||[];mode='datei';return}
+    if(r.ok&&(r.headers.get('content-type')||'').includes('json')){
+      reports=await r.json()||[];mode='datei';
+      try{const s=await fetch('api/settings',{cache:'no-store'});if(s.ok)settings={...DEF,...(await s.json())}}catch(e){}
+      return;
+    }
   }catch(e){}
   try{reports=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){reports=[]}
+  try{settings={...DEF,...JSON.parse(localStorage.getItem(KEY+'_set')||'{}')}}catch(e){}
 }
 async function persist(){
   if(mode==='datei'){
@@ -186,29 +251,51 @@ async function persist(){
     if(!r.ok) throw new Error('Speichern fehlgeschlagen');
   }else localStorage.setItem(KEY,JSON.stringify(reports));
 }
+async function persistSettings(){
+  if(mode==='datei'){
+    const r=await fetch('api/settings',{method:'PUT',body:JSON.stringify(settings)});
+    if(!r.ok) throw new Error('Speichern fehlgeschlagen');
+  }else localStorage.setItem(KEY+'_set',JSON.stringify(settings));
+}
 
 /* ---------- Navigation ---------- */
 function show(v){
   $('vList').classList.toggle('hide',v!=='list');
   $('vForm').classList.toggle('hide',v!=='form');
+  $('vSet').classList.toggle('hide',v!=='set');
   $('bList').classList.toggle('on',v==='list');
   $('bNew').classList.toggle('on',v==='form');
+  $('bSet').classList.toggle('on',v==='set');
   window.scrollTo(0,0);
 }
 
 /* ---------- Liste ---------- */
+function updSel(){
+  sel=new Set([...sel].filter(id=>reports.some(r=>r.id===id)));
+  $('selInfo').textContent=`${sel.size} markiert`;
+  $('chkAll').checked=visible.length>0&&visible.every(r=>sel.has(r.id));
+}
 function renderList(){
-  const q=$('q').value.toLowerCase().trim(), st=$('fStatus').value;
-  const rows=reports.filter(r=>(!st||r.status===st)&&(!q||JSON.stringify([r.nr,r.kunde,r.techniker,r.anlage,r.serial,r.auftrag,r.adresse,r.fehler,r.arbeiten]).toLowerCase().includes(q)))
+  const q=$('q').value.toLowerCase().trim(), st=$('fStatus').value, ab=$('fAbr').value;
+  visible=reports.filter(r=>(!st||r.status===st)&&(!ab||(ab==='ja'?r.abgerechnet:!r.abgerechnet))&&(!q||JSON.stringify([r.nr,r.kunde,r.kundennr,r.techniker,r.anlage,r.serial,r.auftrag,r.adresse,r.fehler,r.arbeiten]).toLowerCase().includes(q)))
     .sort((a,b)=>(b.datum||'').localeCompare(a.datum||'')||(b.nr||'').localeCompare(a.nr||''));
-  $('list').innerHTML=rows.length?rows.map(r=>`<div class="item" data-id="${r.id}">
-    <div class="main"><b>${esc(r.kunde)}</b><small>${esc(r.nr)} · ${fmtDate(r.datum)} · ${esc(r.techniker)} · ${esc(r.art)}${r.anlage?' · '+esc(r.anlage):''}</small></div>
-    <span class="tag t-${esc(r.status)}">${esc(r.status)}</span></div>`).join(''):
+  $('list').innerHTML=visible.length?visible.map(r=>`<div class="item" data-id="${r.id}">
+    <input type="checkbox" class="chk sel" data-id="${r.id}" ${sel.has(r.id)?'checked':''}>
+    <div class="main"><b>${esc(r.kunde)}${r.kundennr?' <small>('+esc(r.kundennr)+')</small>':''}</b><small>${esc(r.nr)} · ${fmtDate(r.datum)} · ${esc(r.techniker)} · ${esc(r.art)}${r.anlage?' · '+esc(r.anlage):''}</small></div>
+    <div class="tags"><span class="tag t-${esc(r.status)}">${esc(r.status)}</span>${r.abgerechnet?'<span class="tag t-abg">abgerechnet</span>':''}</div></div>`).join(''):
     `<div class="empty">${reports.length?'Keine Treffer.':'Noch keine Berichte. Mit „+ Neu“ den ersten anlegen.'}</div>`;
   $('modeInfo').textContent=mode==='datei'
-    ?'Speicherort: Datei „berichte.json“ neben der EXE. Bitte regelmäßig sichern.'
+    ?'Speicherort: Dateien „berichte.json“ und „einstellungen.json“ neben der EXE. Bitte regelmäßig sichern.'
     :'Speicherort: dieser Browser auf diesem Gerät. Bitte regelmäßig „Backup speichern“ nutzen.';
+  updSel();
 }
+$('list').onclick=e=>{
+  const c=e.target.closest('.sel');
+  if(c){c.checked?sel.add(c.dataset.id):sel.delete(c.dataset.id);updSel();return}
+  const it=e.target.closest('.item');if(it)openForm(reports.find(r=>r.id===it.dataset.id));
+};
+$('chkAll').onchange=e=>{visible.forEach(r=>e.target.checked?sel.add(r.id):sel.delete(r.id));renderList()};
+$('q').oninput=renderList;$('fStatus').onchange=renderList;$('fAbr').onchange=renderList;
 
 /* ---------- Formular ---------- */
 function nextNr(){
@@ -216,11 +303,11 @@ function nextNr(){
   reports.forEach(r=>{const m=/^SB-(\d{4})-(\d+)$/.exec(r.nr||'');if(m&&+m[1]===y)max=Math.max(max,+m[2])});
   return `SB-${y}-${String(max+1).padStart(4,'0')}`;
 }
-const F=['nr','datum','techniker','auftrag','art','status','kunde','ansprechpartner','adresse','telefon','anlage','serial','beginn','ende','pause','km','fehler','arbeiten','notizen'];
+const F=['nr','datum','techniker','auftrag','art','status','kunde','kundennr','ansprechpartner','adresse','telefon','anlage','serial','beginn','ende','pause','km','fehler','arbeiten','notizen'];
 
-function addMat(b='',m=''){
+function addMat(b='',m='',p=''){
   const d=document.createElement('div');d.className='mat';
-  d.innerHTML=`<input placeholder="Material / Ersatzteil" value="${esc(b)}"><input placeholder="Menge" value="${esc(m)}"><button type="button" class="btn del sm">✕</button>`;
+  d.innerHTML=`<input placeholder="Material / Ersatzteil" value="${esc(b)}"><input placeholder="Menge" inputmode="decimal" value="${esc(m)}"><input placeholder="€ netto" inputmode="decimal" value="${esc(p)}"><button type="button" class="btn del sm">✕</button>`;
   d.querySelector('button').onclick=()=>d.remove();
   $('mats').appendChild(d);
 }
@@ -233,12 +320,15 @@ function renderPhotos(){
     $('photos').appendChild(d);
   });
 }
-function calcDauer(){
-  const b=$('beginn').value,e=$('ende').value;
-  if(!b||!e){$('dauer').textContent='';return}
-  let m=(+e.slice(0,2)*60+ +e.slice(3))-(+b.slice(0,2)*60+ +b.slice(3))-(+$('pause').value||0);
+function workMin(r){
+  if(!r.beginn||!r.ende)return 0;
+  let m=(+r.ende.slice(0,2)*60+ +r.ende.slice(3))-(+r.beginn.slice(0,2)*60+ +r.beginn.slice(3))-(+r.pause||0);
   if(m<0)m+=1440;
-  $('dauer').textContent=`Arbeitszeit: ${Math.floor(m/60)} Std. ${m%60} Min.`;
+  return m;
+}
+function calcDauer(){
+  const m=workMin({beginn:$('beginn').value,ende:$('ende').value,pause:$('pause').value});
+  $('dauer').textContent=m?`Arbeitszeit: ${Math.floor(m/60)} Std. ${m%60} Min.`:'';
 }
 
 /* Unterschrift */
@@ -263,12 +353,12 @@ function openForm(r){
   F.forEach(k=>{if($(k)&&r&&r[k]!==undefined)$(k).value=r[k]});
   if(!r){
     $('nr').value=nextNr();
-    $('datum').value=new Date().toISOString().slice(0,10);
+    $('datum').value=today();
     $('techniker').value=localStorage.getItem('sb_techniker')||'';
     $('pause').value=0;
   }
   $('mats').innerHTML='';
-  (r&&r.material&&r.material.length?r.material:[{b:'',m:''}]).forEach(x=>addMat(x.b,x.m));
+  (r&&r.material&&r.material.length?r.material:[{b:'',m:'',p:''}]).forEach(x=>addMat(x.b,x.m,x.p));
   fotos=r?[...(r.fotos||[])]:[];renderPhotos();
   $('sigName').value=r?r.sigName||'':'';
   $('bDel').classList.toggle('hide',!r);
@@ -280,7 +370,7 @@ function openForm(r){
 function collect(){
   const o=cur?{...cur}:{id:uid(),created:new Date().toISOString()};
   F.forEach(k=>o[k]=$(k).value.trim());
-  o.material=[...$('mats').children].map(d=>{const i=d.querySelectorAll('input');return{b:i[0].value.trim(),m:i[1].value.trim()}}).filter(x=>x.b||x.m);
+  o.material=[...$('mats').children].map(d=>{const i=d.querySelectorAll('input');return{b:i[0].value.trim(),m:i[1].value.trim(),p:i[2].value.trim()}}).filter(x=>x.b||x.m);
   o.fotos=fotos;
   o.unterschrift=sigDirty?cv.toDataURL('image/png'):'';
   o.sigName=$('sigName').value.trim();
@@ -305,8 +395,6 @@ $('bDel').onclick=async()=>{
 $('bMat').onclick=()=>addMat();
 $('bNew').onclick=()=>openForm(null);
 $('bList').onclick=()=>{renderList();show('list')};
-$('list').onclick=e=>{const it=e.target.closest('.item');if(it)openForm(reports.find(r=>r.id===it.dataset.id))};
-$('q').oninput=renderList;$('fStatus').onchange=renderList;
 ['beginn','ende','pause'].forEach(k=>$(k).oninput=calcDauer);
 
 /* Fotos verkleinern */
@@ -329,50 +417,151 @@ function shrink(file,max,q){
   });
 }
 
-/* ---------- Druck / PDF ---------- */
-function printHTML(r){
+/* ---------- Einstellungen ---------- */
+const SET_MAP={std:'s_std',km:'s_km',ust:'s_ust',rund:'s_rund',aArb:'s_aArb',aKm:'s_aKm',aMat:'s_aMat',firma:'s_firma',zahl:'s_zahl'};
+$('bSet').onclick=()=>{Object.entries(SET_MAP).forEach(([k,id])=>$(id).value=settings[k]??'');show('set')};
+$('bSetSave').onclick=async()=>{
+  Object.entries(SET_MAP).forEach(([k,id])=>settings[k]=$(id).value);
+  try{await persistSettings();toast('Einstellungen gespeichert ✓');renderList();show('list')}
+  catch(err){alert('Fehler beim Speichern: '+err.message)}
+};
+
+/* ---------- Druck: Servicebericht ---------- */
+function reportBody(r){
   const mat=(r.material||[]).map(x=>`<tr><td>${esc(x.b)}</td><td style="width:90px">${esc(x.m)}</td></tr>`).join('')||'<tr><td colspan="2">–</td></tr>';
-  let dauer='';
-  if(r.beginn&&r.ende){let m=(+r.ende.slice(0,2)*60+ +r.ende.slice(3))-(+r.beginn.slice(0,2)*60+ +r.beginn.slice(3))-(+r.pause||0);if(m<0)m+=1440;dauer=`${Math.floor(m/60)} Std. ${m%60} Min.`}
+  let dauer='';const wm=workMin(r);
+  if(wm)dauer=`${Math.floor(wm/60)} Std. ${wm%60} Min.`;
   const kv=(k,v)=>`<tr><th>${k}</th><td>${esc(v)||'&nbsp;'}</td></tr>`;
-  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>${esc(r.nr)}</title><style>
-  body{font:13px/1.4 Arial,sans-serif;color:#111;margin:18mm 15mm}h1{font-size:20px;margin:0 0 2px}h2{font-size:13px;margin:16px 0 5px;border-bottom:2px solid #0b5cad;color:#0b5cad;text-transform:uppercase}
-  table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f0f3f6;width:28%;font-weight:600}
-  .box{border:1px solid #bbb;padding:7px;min-height:50px;white-space:pre-wrap}.ph img{height:120px;margin:0 6px 6px 0;border:1px solid #bbb}
-  .sig{display:flex;gap:30px;margin-top:20px}.sig div{flex:1;border-top:1px solid #111;padding-top:3px;font-size:11px;min-height:70px}.sig img{height:55px;display:block}
-  @media print{@page{size:A4;margin:0}body{margin:15mm}}</style></head><body>
-  <h1>Servicebericht ${esc(r.nr)}</h1><div>${fmtDate(r.datum)} · ${esc(r.art)} · Status: ${esc(r.status)}</div>
-  <h2>Auftrag</h2><table>${kv('Techniker',r.techniker)}${kv('Auftragsnummer',r.auftrag)}${kv('Kunde',r.kunde)}${kv('Ansprechpartner',r.ansprechpartner)}${kv('Adresse',r.adresse)}${kv('Telefon',r.telefon)}${kv('Anlage / Gerät',r.anlage)}${kv('Seriennummer',r.serial)}${kv('Zeiten',[r.beginn&&r.ende?r.beginn+' – '+r.ende:'',r.pause?'Pause '+r.pause+' Min.':'',dauer?'= '+dauer:''].filter(Boolean).join(' · '))}${kv('Anfahrt',r.km?r.km+' km':'')}</table>
+  return `<h1>Servicebericht ${esc(r.nr)}</h1><div>${fmtDate(r.datum)} · ${esc(r.art)} · Status: ${esc(r.status)}</div>
+  <h2>Auftrag</h2><table>${kv('Techniker',r.techniker)}${kv('Auftragsnummer',r.auftrag)}${kv('Kunde',r.kunde)}${kv('Kundennummer',r.kundennr)}${kv('Ansprechpartner',r.ansprechpartner)}${kv('Adresse',r.adresse)}${kv('Telefon',r.telefon)}${kv('Anlage / Gerät',r.anlage)}${kv('Seriennummer',r.serial)}${kv('Zeiten',[r.beginn&&r.ende?r.beginn+' – '+r.ende:'',r.pause?'Pause '+r.pause+' Min.':'',dauer?'= '+dauer:''].filter(Boolean).join(' · '))}${kv('Anfahrt',r.km?r.km+' km':'')}</table>
   <h2>Fehlerbeschreibung</h2><div class="box">${esc(r.fehler)}</div>
   <h2>Durchgeführte Arbeiten</h2><div class="box">${esc(r.arbeiten)}</div>
   ${r.notizen?`<h2>Hinweise</h2><div class="box">${esc(r.notizen)}</div>`:''}
   <h2>Material</h2><table><tr><th>Bezeichnung</th><th>Menge</th></tr>${mat}</table>
   ${(r.fotos||[]).length?`<h2>Fotos</h2><div class="ph">${r.fotos.map(s=>`<img src="${s}">`).join('')}</div>`:''}
-  <div class="sig"><div>Techniker: ${esc(r.techniker)}</div><div>${r.unterschrift?`<img src="${r.unterschrift}">`:''}Kunde: ${esc(r.sigName)}</div></div>
-  <script>window.onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`;
+  <div class="sig"><div>Techniker: ${esc(r.techniker)}</div><div>${r.unterschrift?`<img src="${r.unterschrift}">`:''}Kunde: ${esc(r.sigName)}</div></div>`;
 }
-function doPrint(r){
+const PCSS=`body{font:13px/1.4 Arial,sans-serif;color:#111;margin:18mm 15mm}h1{font-size:20px;margin:0 0 2px}h2{font-size:13px;margin:16px 0 5px;border-bottom:2px solid #0b5cad;color:#0b5cad;text-transform:uppercase}
+table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:5px 7px;text-align:left;vertical-align:top}th{background:#f0f3f6;width:28%;font-weight:600}
+.box{border:1px solid #bbb;padding:7px;min-height:50px;white-space:pre-wrap}.ph img{height:120px;margin:0 6px 6px 0;border:1px solid #bbb}
+.sig{display:flex;gap:30px;margin-top:20px}.sig div{flex:1;border-top:1px solid #111;padding-top:3px;font-size:11px;min-height:70px}.sig img{height:55px;display:block}
+.rep,.inv{page-break-before:always}.inv:first-child{page-break-before:auto}
+.inv .firma{text-align:right;font-size:12px;margin-bottom:18px}.inv .addr{margin:0 0 22px;min-height:60px;font-size:14px}
+.inv table.p th{width:auto;text-align:left}.inv .r{text-align:right;white-space:nowrap}.inv tr.sub td{background:#eef3f8;font-weight:600;font-size:12px}
+.inv table.sum{width:55%;margin:12px 0 0 auto}.inv table.sum th{width:auto}.inv .tot td,.inv .tot th{font-weight:700;font-size:14px}.inv .note{margin-top:18px;font-size:12px}
+@media print{@page{size:A4;margin:0}body{margin:15mm}}`;
+function wrap(title,body){
+  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PCSS}</style></head><body>${body}<script>window.onload=()=>setTimeout(()=>print(),400)<\/script></body></html>`;
+}
+function openDoc(){
   const w=window.open('','_blank');
-  if(!w){alert('Pop-up wurde blockiert. Bitte Pop-ups für diese Seite erlauben.');return}
-  w.document.open();w.document.write(printHTML(r));w.document.close();
+  if(!w)alert('Pop-up wurde blockiert. Bitte Pop-ups für diese Seite erlauben.');
+  return w;
 }
-$('bPrint').onclick=()=>doPrint(collect());
+function writeDoc(w,title,body){w.document.open();w.document.write(wrap(title,body));w.document.close()}
+$('bPrint').onclick=()=>{const r=collect(),w=openDoc();if(w)writeDoc(w,r.nr,`<div class="rep" style="page-break-before:auto">${reportBody(r)}</div>`)};
 
-/* ---------- Export / Backup ---------- */
+/* ---------- Abrechnung ---------- */
+const selected=()=>reports.filter(r=>sel.has(r.id)).sort((a,b)=>(a.datum||'').localeCompare(b.datum||'')||(a.nr||'').localeCompare(b.nr||''));
+const billMin=r=>{const m=workMin(r),k=+settings.rund||0;return k?Math.ceil(m/k)*k:m};
+function lines(r){
+  const L=[],min=billMin(r);
+  if(min>0)L.push({t:`Arbeitszeit (${Math.floor(min/60)} Std. ${min%60} Min.)`,q:min/60,u:'Std.',p:num(settings.std),a:settings.aArb});
+  if(num(r.km)>0)L.push({t:'Anfahrt',q:num(r.km),u:'km',p:num(settings.km),a:settings.aKm});
+  (r.material||[]).forEach(x=>{
+    if(!x.b&&!x.m)return;
+    const q=String(x.m||'').trim()===''?1:num(x.m);
+    if(q>0)L.push({t:x.b||'Material',q,u:'Stk.',p:num(x.p),a:settings.aMat});
+  });
+  return L;
+}
+function groups(rs){
+  const g={};
+  rs.forEach(r=>{const k=(r.kundennr||r.kunde||'').trim().toLowerCase();(g[k]=g[k]||[]).push(r)});
+  return Object.values(g);
+}
+function invoiceBody(g,nr){
+  const f=g[0],ust=num(settings.ust);
+  let pos=0,net=0,rows='';
+  g.forEach(r=>{
+    rows+=`<tr class="sub"><td colspan="5">Servicebericht ${esc(r.nr)} vom ${fmtDate(r.datum)}${r.anlage?' · '+esc(r.anlage):''}${r.auftrag?' · Auftrag '+esc(r.auftrag):''}</td></tr>`;
+    lines(r).forEach(l=>{pos++;const s=l.q*l.p;net+=s;
+      rows+=`<tr><td>${pos}</td><td>${esc(l.t)}</td><td class="r">${dec(l.q)} ${l.u}</td><td class="r">${eur(l.p)}</td><td class="r">${eur(s)}</td></tr>`});
+  });
+  const tax=net*ust/100,ds=g.map(r=>r.datum).filter(Boolean).sort();
+  const leist=ds.length?(ds[0]===ds[ds.length-1]?fmtDate(ds[0]):fmtDate(ds[0])+' – '+fmtDate(ds[ds.length-1])):'';
+  const br=s=>esc(s).replace(/\n/g,'<br>');
+  return `<div class="inv"><div class="firma">${br(settings.firma)}</div>
+  <div class="addr"><b>${esc(f.kunde)}</b>${f.ansprechpartner?'<br>z. Hd. '+esc(f.ansprechpartner):''}${f.adresse?'<br>'+esc(f.adresse):''}</div>
+  <h1>Rechnung${nr?' '+esc(nr):''}</h1>
+  <div>Datum: ${fmtDate(today())}${f.kundennr?' · Kundennummer: '+esc(f.kundennr):''} · Leistungszeitraum: ${leist}</div>
+  <h2>Leistungen</h2>
+  <table class="p"><tr><th style="width:36px">Pos.</th><th>Beschreibung</th><th class="r">Menge</th><th class="r">Einzelpreis</th><th class="r">Gesamt</th></tr>${rows}</table>
+  <table class="sum"><tr><th>Summe netto</th><td class="r">${eur(net)}</td></tr><tr><th>zzgl. ${dec(ust)} % USt</th><td class="r">${eur(tax)}</td></tr><tr class="tot"><th>Gesamtbetrag</th><td class="r">${eur(net+tax)}</td></tr></table>
+  <div class="note">${br(settings.zahl)}<br>Die Servicebericht(e) mit Unterschrift sind als Anlage beigefügt.</div></div>`;
+}
+function doInvoice(){
+  const rs=selected();
+  if(!rs.length)return toast('Bitte zuerst Berichte markieren');
+  if(rs.some(r=>billMin(r)>0)&&!num(settings.std)&&!confirm('Der Stundensatz steht auf 0 € (siehe ⚙ Einstellungen). Trotzdem fortfahren?'))return;
+  if(rs.some(r=>(r.material||[]).some(x=>(x.b||x.m)&&!num(x.p)))&&!confirm('Einige Materialpositionen haben keinen Preis. Trotzdem fortfahren?'))return;
+  const w=openDoc();if(!w)return;
+  let html='';
+  for(const g of groups(rs)){
+    const nr=prompt(`Rechnungsnummer für ${g[0].kunde} (leer lassen = wird später vergeben):`,'');
+    if(nr===null){w.close();return}
+    html+=invoiceBody(g,nr.trim())+g.map(r=>`<div class="rep">${reportBody(r)}</div>`).join('');
+  }
+  writeDoc(w,'Rechnung',html);
+  toast('Danach: „Als abgerechnet markieren“ nicht vergessen');
+}
+$('bInv').onclick=doInvoice;
+
 function download(name,text,type){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;
   document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
+const cell=v=>'"'+String(v??'').replace(/"/g,'""').replace(/\r?\n/g,' ')+'"';
+function doSage(){
+  const rs=selected();
+  if(!rs.length)return toast('Bitte zuerst Berichte markieren');
+  const miss=rs.filter(r=>!r.kundennr).length;
+  if(miss&&!confirm(`${miss} markierte(r) Bericht(e) ohne Kundennummer. Trotzdem exportieren?`))return;
+  const head=['Belegart','Belegdatum','Kundennummer','Kundenname','Position','Artikelnummer','Bezeichnung','Menge','Einheit','Einzelpreis','Steuersatz','Gesamt_netto','Servicebericht','Auftragsnummer','Leistungsdatum'];
+  const out=[head.map(cell).join(';')];
+  groups(rs).forEach(g=>{
+    let pos=0;
+    g.forEach(r=>lines(r).forEach(l=>{
+      pos++;
+      out.push([ 'Rechnung',fmtDate(today()),g[0].kundennr,g[0].kunde,pos,l.a,l.t,dec(l.q),l.u,dec(l.p),dec(num(settings.ust)),dec(l.q*l.p),r.nr,r.auftrag,fmtDate(r.datum) ].map(cell).join(';'));
+    }));
+  });
+  if(out.length<2)return toast('Keine abrechenbaren Positionen');
+  download(`sage_import_${today()}.csv`,'\ufeff'+out.join('\r\n'),'text/csv;charset=utf-8');
+  toast('Danach: „Als abgerechnet markieren“ nicht vergessen');
+}
+$('bSage').onclick=doSage;
+
+async function markSel(flag){
+  const rs=selected();
+  if(!rs.length)return toast('Bitte zuerst Berichte markieren');
+  rs.forEach(r=>{if(flag){r.abgerechnet=true;r.abgerechnetAm=today()}else{delete r.abgerechnet;delete r.abgerechnetAm}r.updated=new Date().toISOString()});
+  try{await persist();sel.clear();renderList();toast(flag?`${rs.length} als abgerechnet markiert`:'Markierung zurückgenommen')}
+  catch(err){alert('Fehler beim Speichern: '+err.message)}
+}
+$('bMark').onclick=()=>markSel(true);
+$('bUnmark').onclick=()=>markSel(false);
+
+/* ---------- Export / Backup ---------- */
 $('bCsv').onclick=()=>{
   if(!reports.length)return toast('Keine Berichte');
-  const cols=[['nr','Nummer'],['datum','Datum'],['techniker','Techniker'],['auftrag','Auftrag'],['art','Art'],['status','Status'],['kunde','Kunde'],['ansprechpartner','Ansprechpartner'],['adresse','Adresse'],['telefon','Telefon'],['anlage','Anlage'],['serial','Seriennr'],['beginn','Beginn'],['ende','Ende'],['pause','Pause_Min'],['km','Anfahrt_km'],['fehler','Fehler'],['arbeiten','Arbeiten'],['notizen','Hinweise']];
-  const c=v=>'"'+String(v??'').replace(/"/g,'""').replace(/\r?\n/g,' ')+'"';
-  const lines=[cols.map(x=>c(x[1])).concat(c('Material')).join(';')];
+  const cols=[['nr','Nummer'],['datum','Datum'],['techniker','Techniker'],['auftrag','Auftrag'],['art','Art'],['status','Status'],['kunde','Kunde'],['kundennr','Kundennr'],['ansprechpartner','Ansprechpartner'],['adresse','Adresse'],['telefon','Telefon'],['anlage','Anlage'],['serial','Seriennr'],['beginn','Beginn'],['ende','Ende'],['pause','Pause_Min'],['km','Anfahrt_km'],['fehler','Fehler'],['arbeiten','Arbeiten'],['notizen','Hinweise'],['abgerechnetAm','Abgerechnet_am']];
+  const lines=[cols.map(x=>cell(x[1])).concat(cell('Material')).join(';')];
   reports.slice().sort((a,b)=>(a.datum||'').localeCompare(b.datum||'')).forEach(r=>
-    lines.push(cols.map(x=>c(r[x[0]])).concat(c((r.material||[]).map(m=>m.m+' x '+m.b).join(' | '))).join(';')));
-  download(`serviceberichte_${new Date().toISOString().slice(0,10)}.csv`,'\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8');
+    lines.push(cols.map(x=>cell(r[x[0]])).concat(cell((r.material||[]).map(m=>m.m+' x '+m.b).join(' | '))).join(';')));
+  download(`serviceberichte_${today()}.csv`,'\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8');
 };
-$('bBackup').onclick=()=>download(`backup_serviceberichte_${new Date().toISOString().slice(0,10)}.json`,JSON.stringify(reports),'application/json');
+$('bBackup').onclick=()=>download(`backup_serviceberichte_${today()}.json`,JSON.stringify(reports),'application/json');
 $('bImport').onclick=()=>$('fImport').click();
 $('fImport').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
