@@ -51,6 +51,11 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
 .empty{text-align:center;color:var(--mut);padding:30px 10px}
 .stick{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 10px;display:flex;gap:8px;flex-wrap:wrap}
 .hide{display:none!important}
+.day{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px;background:#fafbfc}
+.day-head{display:flex;gap:8px;align-items:center;margin-bottom:6px}
+.day-no{color:var(--pri)}
+.day-sub{font-weight:600;font-size:13px;margin:10px 0 4px}
+.t-snd{background:#2d7d9a}
 .hint{font-size:13px;color:var(--mut)}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:.25s;pointer-events:none;z-index:20;max-width:90%;text-align:center}
 #toast.show{opacity:1}
@@ -75,6 +80,15 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
   </div>
 
   <div class="card">
+    <h2>Ans Büro senden</h2>
+    <div class="row">
+      <button class="btn sm" id="bSendNew">Neue Berichte senden</button>
+      <button class="btn sec sm" id="bSendSel">Markierte senden</button>
+    </div>
+    <p class="hint" style="margin:8px 0 0">Öffnet das Teilen-Menü (Mail, AirDrop, Teams …). Im Büro: „Berichte importieren“.</p>
+  </div>
+
+  <div class="card">
     <h2>Abrechnung der markierten Berichte</h2>
     <div class="row" style="margin-bottom:10px">
       <label style="display:flex;gap:8px;align-items:center;margin:0;font-size:15px;color:var(--ink)"><input type="checkbox" id="chkAll" class="chk"> Alle angezeigten markieren</label>
@@ -96,8 +110,8 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
     <div class="row">
       <button class="btn sec sm" id="bCsv">Excel/CSV-Export (alle Berichte)</button>
       <button class="btn sec sm" id="bBackup">Backup speichern (JSON)</button>
-      <button class="btn sec sm" id="bImport">Backup laden</button>
-      <input type="file" id="fImport" accept=".json,application/json" class="hide">
+      <button class="btn sec sm" id="bImport">Berichte importieren / Backup laden</button>
+      <input type="file" id="fImport" accept=".json,application/json" class="hide" multiple>
     </div>
     <p class="hint" id="modeInfo"></p>
   </div>
@@ -110,7 +124,7 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
       <h2 id="fTitle">Neuer Bericht</h2>
       <div class="grid">
         <div><label>Berichtsnummer</label><input id="nr" readonly></div>
-        <div><label>Datum *</label><input id="datum" type="date" required></div>
+        <div><label>Datum (Einsatzbeginn) *</label><input id="datum" type="date" required></div>
         <div><label>Techniker *</label><input id="techniker" required></div>
         <div><label>Auftragsnummer</label><input id="auftrag"></div>
         <div><label>Art des Einsatzes</label>
@@ -141,25 +155,8 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
 
     <div class="card">
       <h2>Zeiten</h2>
-      <label style="font-weight:600;color:var(--ink)">1. Anfahrt</label>
-      <div class="grid">
-        <div><label>Abfahrt</label><input id="anBeginn" type="time"></div>
-        <div><label>Ankunft beim Kunden</label><input id="anEnde" type="time"></div>
-      </div>
-      <label style="font-weight:600;color:var(--ink);margin-top:12px">2. Arbeitszeit</label>
-      <div class="grid">
-        <div><label>Beginn</label><input id="beginn" type="time"></div>
-        <div><label>Ende</label><input id="ende" type="time"></div>
-        <div><label>Pause (Min.)</label><input id="pause" type="number" min="0" step="5" value="0"></div>
-      </div>
-      <label style="font-weight:600;color:var(--ink);margin-top:12px">3. Rückfahrt</label>
-      <div class="grid">
-        <div><label>Abfahrt beim Kunden</label><input id="rueBeginn" type="time"></div>
-        <div><label>Ankunft</label><input id="rueEnde" type="time"></div>
-      </div>
-      <div class="grid" style="margin-top:12px">
-        <div><label>Fahrstrecke gesamt (km, Hin + Zurück)</label><input id="km" type="number" min="0" step="1"></div>
-      </div>
+      <div id="tage"></div>
+      <button type="button" class="btn sec sm" id="bTag">+ Weiterer Tag</button>
       <p class="hint" id="dauer"></p>
     </div>
 
@@ -194,6 +191,7 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
 
     <div class="stick">
       <button class="btn" type="submit">Speichern</button>
+      <button class="btn sec" type="button" id="bSend">An Büro senden</button>
       <button class="btn sec" type="button" id="bPrint">Drucken / PDF</button>
       <button class="btn sec" type="button" id="bCancel">Abbrechen</button>
       <button class="btn del" type="button" id="bDel">Löschen</button>
@@ -225,6 +223,11 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
     <p class="hint">Diese Nummern stehen in der Sage-CSV. Sie müssen in Sage als Artikel oder Leistung existieren.</p>
   </div>
   <div class="card">
+    <h2>Dieses Gerät</h2>
+    <div class="grid"><div><label>Kürzel für Berichtsnummern (z. B. MM)</label><input id="s_kuerzel" maxlength="6"></div></div>
+    <p class="hint">Jeder Techniker bzw. jedes Gerät bekommt ein eigenes Kürzel, damit Berichtsnummern beim Zusammenführen im Büro nicht doppelt vorkommen (z. B. SB-MM-2026-0001).</p>
+  </div>
+  <div class="card">
     <h2>Rechnungskopf</h2>
     <label>Firma (Name, Anschrift, Kontakt, USt-IdNr., Bankverbindung – je Zeile)</label>
     <textarea id="s_firma"></textarea>
@@ -240,7 +243,7 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
 "use strict";
 const LOGO=document.querySelector("header .logo").src;
 const KEY='serviceberichte_v1', $=id=>document.getElementById(id);
-const DEF={std:0,km:0,ust:19,rund:0,aArb:'ARBEIT',aKm:'ANFAHRT',aFz:'FAHRZEIT',fz:'',aMat:'MATERIAL',firma:'Bühler Maschinen Service & Handel GmbH\nGutenbergstraße 18\n72175 Dornhan\nTel. +49 (0)7455 9146148\nservice@buehler-maschinen.de',zahl:'Zahlbar innerhalb von 14 Tagen ohne Abzug.'};
+const DEF={std:0,km:0,ust:19,rund:0,aArb:'ARBEIT',aKm:'ANFAHRT',aFz:'FAHRZEIT',fz:'',kuerzel:'',aMat:'MATERIAL',firma:'Bühler Maschinen Service & Handel GmbH\nGutenbergstraße 18\n72175 Dornhan\nTel. +49 (0)7455 9146148\nservice@buehler-maschinen.de',zahl:'Zahlbar innerhalb von 14 Tagen ohne Abzug.'};
 const normSet=()=>{if(!String(settings.firma||'').trim())settings.firma=DEF.firma};
 let reports=[], settings={...DEF}, mode='lokal', cur=null, fotos=[], sigDirty=false, sel=new Set(), visible=[];
 
@@ -304,13 +307,13 @@ function renderList(){
     .sort((a,b)=>(b.datum||'').localeCompare(a.datum||'')||(b.nr||'').localeCompare(a.nr||''));
   $('list').innerHTML=visible.length?visible.map(r=>`<div class="item" data-id="${r.id}">
     <input type="checkbox" class="chk sel" data-id="${r.id}" ${sel.has(r.id)?'checked':''}>
-    <div class="main"><b>${esc(r.kunde)}${r.kundennr?' <small>('+esc(r.kundennr)+')</small>':''}</b><small>${esc(r.nr)} · ${fmtDate(r.datum)} · ${esc(r.techniker)} · ${esc(r.art)}${r.anlage?' · '+esc(r.anlage):''}</small></div>
-    <div class="tags"><span class="tag t-${esc(r.status)}">${esc(r.status)}</span>${r.abgerechnet?'<span class="tag t-abg">abgerechnet</span>':''}</div></div>`).join(''):
+    <div class="main"><b>${esc(r.kunde)}${r.kundennr?' <small>('+esc(r.kundennr)+')</small>':''}</b><small>${esc(r.nr)} · ${periodTxt(r)} · ${esc(r.techniker)} · ${esc(r.art)}${r.anlage?' · '+esc(r.anlage):''}</small></div>
+    <div class="tags"><span class="tag t-${esc(r.status)}">${esc(r.status)}</span>${r.abgerechnet?'<span class="tag t-abg">abgerechnet</span>':''}${r.gesendetAm&&!needSend(r)?'<span class="tag t-snd">gesendet</span>':''}</div></div>`).join(''):
     `<div class="empty">${reports.length?'Keine Treffer.':'Noch keine Berichte. Mit „+ Neu“ den ersten anlegen.'}</div>`;
   $('modeInfo').textContent=mode==='datei'
     ?'Speicherort: Dateien „berichte.json“ und „einstellungen.json“ neben der EXE. Bitte regelmäßig sichern.'
     :'Speicherort: dieser Browser auf diesem Gerät. Bitte regelmäßig „Backup speichern“ nutzen.';
-  updSel();
+  updSel();updSend();
 }
 $('list').onclick=e=>{
   const c=e.target.closest('.sel');
@@ -322,11 +325,12 @@ $('q').oninput=renderList;$('fStatus').onchange=renderList;$('fAbr').onchange=re
 
 /* ---------- Formular ---------- */
 function nextNr(){
-  const y=new Date().getFullYear(); let max=0;
-  reports.forEach(r=>{const m=/^SB-(\d{4})-(\d+)$/.exec(r.nr||'');if(m&&+m[1]===y)max=Math.max(max,+m[2])});
-  return `SB-${y}-${String(max+1).padStart(4,'0')}`;
+  const y=new Date().getFullYear(),k=String(settings.kuerzel||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,''),pre=`SB-${k?k+'-':''}${y}-`;
+  let max=0;
+  reports.forEach(r=>{if((r.nr||'').startsWith(pre)){const n=parseInt(r.nr.slice(pre.length),10);if(n>max)max=n}});
+  return pre+String(max+1).padStart(4,'0');
 }
-const F=['nr','datum','techniker','auftrag','art','status','kunde','kundennr','ansprechpartner','adresse','telefon','anlage','serial','anBeginn','anEnde','beginn','ende','pause','rueBeginn','rueEnde','km','fehler','arbeiten','notizen'];
+const F=['nr','datum','techniker','auftrag','art','status','kunde','kundennr','ansprechpartner','adresse','telefon','anlage','serial','fehler','arbeiten','notizen'];
 
 function addMat(b='',m='',p=''){
   const d=document.createElement('div');d.className='mat';
@@ -345,15 +349,58 @@ function renderPhotos(){
 }
 const tm=t=>+t.slice(0,2)*60+ +t.slice(3,5);
 function span(b,e){if(!b||!e)return 0;let m=tm(e)-tm(b);if(m<0)m+=1440;return m}
-const fahr=span;
-const workMin=r=>Math.max(0,span(r.beginn,r.ende)-(+r.pause||0));
-const fm=m=>`${Math.floor(m/60)} Std. ${m%60} Min.`;
-function fmtSpan(b,e,p){if(!b||!e)return '';return `${b} – ${e}${+p?' · Pause '+p+' Min.':''} = ${fm(Math.max(0,span(b,e)-(+p||0)))}`}
-function calcDauer(){
-  const g=k=>$(k).value,a=span(g('anBeginn'),g('anEnde')),w=Math.max(0,span(g('beginn'),g('ende'))-(+g('pause')||0)),r=span(g('rueBeginn'),g('rueEnde'));
-  const p=[];if(a)p.push('Anfahrt '+fm(a));if(w)p.push('Arbeit '+fm(w));if(r)p.push('Rückfahrt '+fm(r));
-  $('dauer').textContent=p.length?p.join(' · ')+(p.length>1?' · Gesamt '+fm(a+w+r):''):'';
+const TF=['anBeginn','anEnde','beginn','ende','pause','rueBeginn','rueEnde','km'];
+const workMinT=t=>Math.max(0,span(t.beginn,t.ende)-(+t.pause||0));
+function getTage(r){
+  if(Array.isArray(r.tage)&&r.tage.length)return r.tage;
+  const t={datum:r.datum};TF.forEach(k=>t[k]=r[k]);return [t];
 }
+const workMin=r=>getTage(r).reduce((a,t)=>a+workMinT(t),0);
+const period=r=>{const ds=getTage(r).map(t=>t.datum).filter(Boolean).sort();return ds.length?ds:[r.datum||'']};
+const periodTxt=r=>{const p=period(r);return p.length>1&&p[0]!==p[p.length-1]?fmtDate(p[0])+' – '+fmtDate(p[p.length-1]):fmtDate(p[0])};
+const fm=m=>`${Math.floor(m/60)} Std. ${m%60} Min.`;
+const spanTxt=(b,e,p)=>(!b||!e)?'':`${b} – ${e}${+p?', Pause '+p+' Min.':''} (${fm(Math.max(0,span(b,e)-(+p||0)))})`;
+const addDay=s=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+1);return d.toISOString().slice(0,10)};
+function addTag(t={}){
+  const d=document.createElement('div');d.className='day';
+  const f=(k,l,type,extra='')=>`<div><label>${l}</label><input type="${type}" class="d-${k}" value="${esc(t[k]??'')}" ${extra}></div>`;
+  d.innerHTML=`<div class="day-head"><b class="day-no"></b><input type="date" class="d-datum" value="${esc(t.datum||'')}" style="max-width:170px"><span style="flex:1"></span><button type="button" class="btn del sm d-del">Tag entfernen</button></div>
+  <div class="day-sub">Anfahrt</div><div class="grid">${f('anBeginn','Abfahrt','time')}${f('anEnde','Ankunft beim Kunden','time')}</div>
+  <div class="day-sub">Arbeitszeit</div><div class="grid">${f('beginn','Beginn','time')}${f('ende','Ende','time')}${f('pause','Pause (Min.)','number','min="0" step="5"')}</div>
+  <div class="day-sub">Rückfahrt</div><div class="grid">${f('rueBeginn','Abfahrt beim Kunden','time')}${f('rueEnde','Ankunft','time')}</div>
+  <div class="grid" style="margin-top:10px">${f('km','Fahrstrecke an diesem Tag (km, Hin + Zurück)','number','min="0" step="1"')}</div>`;
+  d.querySelectorAll('input').forEach(i=>i.oninput=calcDauer);
+  d.querySelector('.d-del').onclick=()=>{d.remove();renumTage();calcDauer()};
+  $('tage').appendChild(d);renumTage();
+}
+function renumTage(){
+  const c=[...$('tage').children];
+  c.forEach((d,i)=>{d.querySelector('.day-no').textContent=c.length>1?`Tag ${i+1}`:'Datum';d.querySelector('.d-del').classList.toggle('hide',c.length<2)});
+}
+function collectTage(){
+  return [...$('tage').children].map(d=>{
+    const v=k=>d.querySelector('.d-'+k).value.trim(),o={datum:v('datum')};TF.forEach(k=>o[k]=v(k));return o;
+  }).filter(t=>t.datum||TF.some(k=>k!=='pause'&&t[k]));
+}
+function calcDauer(){
+  let a=0,w=0,r=0,n=0;
+  [...$('tage').children].forEach(d=>{
+    const v=k=>d.querySelector('.d-'+k).value;n++;
+    a+=span(v('anBeginn'),v('anEnde'));w+=Math.max(0,span(v('beginn'),v('ende'))-(+v('pause')||0));r+=span(v('rueBeginn'),v('rueEnde'));
+  });
+  const p=[];if(a)p.push('Anfahrt '+fm(a));if(w)p.push('Arbeit '+fm(w));if(r)p.push('Rückfahrt '+fm(r));
+  $('dauer').textContent=p.length?(n>1?'Summe aller Tage: ':'')+p.join(' · ')+(p.length>1?' · Gesamt '+fm(a+w+r):''):'';
+}
+let lastTop='';
+$('datum').addEventListener('input',()=>{
+  const f=document.querySelector('#tage .d-datum');
+  if(f&&(!f.value||f.value===lastTop))f.value=$('datum').value;
+  lastTop=$('datum').value;
+});
+$('bTag').onclick=()=>{
+  const last=[...$('tage').querySelectorAll('.d-datum')].map(i=>i.value).filter(Boolean).sort().pop();
+  addTag({datum:last?addDay(last):today(),pause:'0'});calcDauer();
+};
 
 /* Unterschrift */
 const cv=$('sig'),ctx=cv.getContext('2d');let drawing=false;
@@ -379,8 +426,10 @@ function openForm(r){
     $('nr').value=nextNr();
     $('datum').value=today();
     $('techniker').value=localStorage.getItem('sb_techniker')||'';
-    $('pause').value=0;
   }
+  $('tage').innerHTML='';
+  (r?getTage(r).map(t=>({...t,datum:t.datum||r.datum})):[{datum:$('datum').value,pause:'0'}]).forEach(addTag);
+  lastTop=$('datum').value;
   $('mats').innerHTML='';
   (r&&r.material&&r.material.length?r.material:[{b:'',m:'',p:''}]).forEach(x=>addMat(x.b,x.m,x.p));
   fotos=r?[...(r.fotos||[])]:[];renderPhotos();
@@ -394,6 +443,8 @@ function openForm(r){
 function collect(){
   const o=cur?{...cur}:{id:uid(),created:new Date().toISOString()};
   F.forEach(k=>o[k]=$(k).value.trim());
+  o.tage=collectTage();if(!o.tage.length)o.tage=[{datum:o.datum,pause:'0'}];
+  TF.forEach(k=>delete o[k]);
   o.material=[...$('mats').children].map(d=>{const i=d.querySelectorAll('input');return{b:i[0].value.trim(),m:i[1].value.trim(),p:i[2].value.trim()}}).filter(x=>x.b||x.m);
   o.fotos=fotos;
   o.unterschrift=sigDirty?cv.toDataURL('image/png'):'';
@@ -401,16 +452,25 @@ function collect(){
   o.updated=new Date().toISOString();
   return o;
 }
-$('f').addEventListener('submit',async e=>{
-  e.preventDefault();
+async function saveCur(){
   const o=collect();
   if(!cur&&reports.some(r=>r.nr===o.nr))o.nr=nextNr();
   const i=reports.findIndex(r=>r.id===o.id);
   if(i>=0)reports[i]=o;else reports.push(o);
   localStorage.setItem('sb_techniker',o.techniker);
-  try{await persist();toast('Gespeichert ✓');cur=null;renderList();show('list')}
+  await persist();
+  return o;
+}
+$('f').addEventListener('submit',async e=>{
+  e.preventDefault();
+  try{await saveCur();toast('Gespeichert ✓');cur=null;renderList();show('list')}
   catch(err){alert('Fehler beim Speichern: '+err.message)}
 });
+$('bSend').onclick=async()=>{
+  if(!$('f').reportValidity())return;
+  try{const o=await saveCur();cur=null;renderList();show('list');await sendReports([o])}
+  catch(err){alert('Fehler: '+err.message)}
+};
 $('bCancel').onclick=()=>{renderList();show('list')};
 $('bDel').onclick=async()=>{
   if(!cur||!confirm(`Bericht ${cur.nr} wirklich löschen?`))return;
@@ -419,7 +479,6 @@ $('bDel').onclick=async()=>{
 $('bMat').onclick=()=>addMat();
 $('bNew').onclick=()=>openForm(null);
 $('bList').onclick=()=>{renderList();show('list')};
-['anBeginn','anEnde','beginn','ende','pause','rueBeginn','rueEnde'].forEach(k=>$(k).oninput=calcDauer);
 
 /* Fotos verkleinern */
 $('fFoto').onchange=async e=>{
@@ -442,7 +501,7 @@ function shrink(file,max,q){
 }
 
 /* ---------- Einstellungen ---------- */
-const SET_MAP={std:'s_std',km:'s_km',ust:'s_ust',rund:'s_rund',aArb:'s_aArb',aKm:'s_aKm',fz:'s_fz',aFz:'s_aFz',aMat:'s_aMat',firma:'s_firma',zahl:'s_zahl'};
+const SET_MAP={std:'s_std',km:'s_km',ust:'s_ust',rund:'s_rund',aArb:'s_aArb',aKm:'s_aKm',fz:'s_fz',aFz:'s_aFz',kuerzel:'s_kuerzel',aMat:'s_aMat',firma:'s_firma',zahl:'s_zahl'};
 $('bSet').onclick=()=>{Object.entries(SET_MAP).forEach(([k,id])=>$(id).value=settings[k]??'');show('set')};
 $('bSetSave').onclick=async()=>{
   Object.entries(SET_MAP).forEach(([k,id])=>settings[k]=$(id).value);
@@ -451,11 +510,22 @@ $('bSetSave').onclick=async()=>{
 };
 
 /* ---------- Druck: Servicebericht ---------- */
+function zeitenTable(r){
+  const T=getTage(r),sp=(b,e)=>span(b,e),
+    row=t=>`<tr><td>${fmtDate(t.datum)}</td><td>${esc(spanTxt(t.anBeginn,t.anEnde))}</td><td>${esc(spanTxt(t.beginn,t.ende,t.pause))}</td><td>${esc(spanTxt(t.rueBeginn,t.rueEnde))}</td><td class="r">${t.km?esc(t.km)+' km':''}</td></tr>`;
+  let tot='';
+  if(T.length>1){
+    const a=T.reduce((x,t)=>x+sp(t.anBeginn,t.anEnde),0),w=T.reduce((x,t)=>x+workMinT(t),0),b=T.reduce((x,t)=>x+sp(t.rueBeginn,t.rueEnde),0),k=T.reduce((x,t)=>x+num(t.km),0);
+    tot=`<tr class="tot"><td>Summe</td><td>${a?fm(a):''}</td><td>${w?fm(w):''}</td><td>${b?fm(b):''}</td><td class="r">${k?dec(k).replace(',00','')+' km':''}</td></tr>`;
+  }
+  return `<table class="z"><tr><th>Datum</th><th>Anfahrt</th><th>Arbeitszeit</th><th>Rückfahrt</th><th>Fahrstrecke</th></tr>${T.map(row).join('')}${tot}</table>`;
+}
 function reportBody(r){
   const mat=(r.material||[]).map(x=>`<tr><td>${esc(x.b)}</td><td style="width:90px">${esc(x.m)}</td></tr>`).join('')||'<tr><td colspan="2">–</td></tr>';
   const kv=(k,v)=>`<tr><th>${k}</th><td>${esc(v)||'&nbsp;'}</td></tr>`;
-  return `<img class="plogo" src="${LOGO}"><h1>Servicebericht ${esc(r.nr)}</h1><div>${fmtDate(r.datum)} · ${esc(r.art)} · Status: ${esc(r.status)}</div>
-  <h2>Auftrag</h2><table>${kv('Techniker',r.techniker)}${kv('Auftragsnummer',r.auftrag)}${kv('Kunde',r.kunde)}${kv('Kundennummer',r.kundennr)}${kv('Ansprechpartner',r.ansprechpartner)}${kv('Adresse',r.adresse)}${kv('Telefon',r.telefon)}${kv('Anlage / Gerät',r.anlage)}${kv('Seriennummer',r.serial)}${kv('Anfahrt',fmtSpan(r.anBeginn,r.anEnde))}${kv('Arbeitszeit',fmtSpan(r.beginn,r.ende,r.pause))}${kv('Rückfahrt',fmtSpan(r.rueBeginn,r.rueEnde))}${kv('Fahrstrecke',r.km?r.km+' km (Hin + Zurück)':'')}</table>
+  return `<img class="plogo" src="${LOGO}"><h1>Servicebericht ${esc(r.nr)}</h1><div>${periodTxt(r)} · ${esc(r.art)} · Status: ${esc(r.status)}</div>
+  <h2>Auftrag</h2><table>${kv('Techniker',r.techniker)}${kv('Auftragsnummer',r.auftrag)}${kv('Kunde',r.kunde)}${kv('Kundennummer',r.kundennr)}${kv('Ansprechpartner',r.ansprechpartner)}${kv('Adresse',r.adresse)}${kv('Telefon',r.telefon)}${kv('Anlage / Gerät',r.anlage)}${kv('Seriennummer',r.serial)}</table>
+  <h2>Zeiten</h2>${zeitenTable(r)}
   <h2>Fehlerbeschreibung</h2><div class="box">${esc(r.fehler)}</div>
   <h2>Durchgeführte Arbeiten</h2><div class="box">${esc(r.arbeiten)}</div>
   ${r.notizen?`<h2>Hinweise</h2><div class="box">${esc(r.notizen)}</div>`:''}
@@ -472,6 +542,7 @@ table{width:100%;border-collapse:collapse}th,td{border:1px solid #bbb;padding:5p
 .inv .firma{text-align:right;font-size:12px;margin-bottom:18px}.inv .addr{margin:0 0 22px;min-height:60px;font-size:14px}
 .inv table.p th{width:auto;text-align:left}.inv .r{text-align:right;white-space:nowrap}.inv tr.sub td{background:#eef3f8;font-weight:600;font-size:12px}
 .inv table.sum{width:55%;margin:12px 0 0 auto}.inv table.sum th{width:auto}.inv .tot td,.inv .tot th{font-weight:700;font-size:14px}.inv .note{margin-top:18px;font-size:12px}
+table.z th{width:auto}.z .r{text-align:right;white-space:nowrap}.z tr.tot td{font-weight:700;background:#eef3f8}
 @media print{@page{size:A4;margin:0}body{margin:15mm}}`;
 function wrap(title,body){
   return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>${esc(title)}</title><style>${PCSS}</style></head><body>${body}<script>window.onload=()=>setTimeout(()=>print(),400)<\/script></body></html>`;
@@ -487,14 +558,15 @@ $('bPrint').onclick=()=>{const r=collect(),w=openDoc();if(w)writeDoc(w,r.nr,`<di
 /* ---------- Abrechnung ---------- */
 const selected=()=>reports.filter(r=>sel.has(r.id)).sort((a,b)=>(a.datum||'').localeCompare(b.datum||'')||(a.nr||'').localeCompare(b.nr||''));
 const rnd=m=>{const k=+settings.rund||0;return k?Math.ceil(m/k)*k:m};
-const billMin=r=>rnd(workMin(r));
 function lines(r){
-  const L=[],fzP=String(settings.fz??'').trim()===''?num(settings.std):num(settings.fz);
-  const add=(t,m,p,a)=>{m=rnd(m);if(m>0)L.push({t:`${t} (${fm(m)})`,q:Math.round(m/60*100)/100,u:'Std.',p,a})};
-  add('Anfahrt – Fahrzeit',fahr(r.anBeginn,r.anEnde),fzP,settings.aFz);
-  add('Arbeitszeit',workMin(r),num(settings.std),settings.aArb);
-  add('Rückfahrt – Fahrzeit',fahr(r.rueBeginn,r.rueEnde),fzP,settings.aFz);
-  if(num(r.km)>0)L.push({t:'Fahrstrecke (Hin- und Rückfahrt)',q:num(r.km),u:'km',p:num(settings.km),a:settings.aKm});
+  const L=[],T=getTage(r),fzP=String(settings.fz??'').trim()===''?num(settings.std):num(settings.fz);
+  let a=0,w=0,b=0,km=0;
+  T.forEach(t=>{a+=rnd(span(t.anBeginn,t.anEnde));w+=rnd(workMinT(t));b+=rnd(span(t.rueBeginn,t.rueEnde));km+=num(t.km)});
+  const add=(t,m,p,ar)=>{if(m>0)L.push({t:`${t} (${fm(m)})`,q:Math.round(m/60*100)/100,u:'Std.',p,a:ar})};
+  add('Anfahrt – Fahrzeit',a,fzP,settings.aFz);
+  add('Arbeitszeit',w,num(settings.std),settings.aArb);
+  add('Rückfahrt – Fahrzeit',b,fzP,settings.aFz);
+  if(km>0)L.push({t:'Fahrstrecke (Hin- und Rückfahrt)',q:km,u:'km',p:num(settings.km),a:settings.aKm});
   (r.material||[]).forEach(x=>{
     if(!x.b&&!x.m)return;
     const q=String(x.m||'').trim()===''?1:num(x.m);
@@ -511,11 +583,11 @@ function invoiceBody(g,nr){
   const f=g[0],ust=num(settings.ust);
   let pos=0,net=0,rows='';
   g.forEach(r=>{
-    rows+=`<tr class="sub"><td colspan="5">Servicebericht ${esc(r.nr)} vom ${fmtDate(r.datum)}${r.anlage?' · '+esc(r.anlage):''}${r.auftrag?' · Auftrag '+esc(r.auftrag):''}</td></tr>`;
+    rows+=`<tr class="sub"><td colspan="5">Servicebericht ${esc(r.nr)} · ${periodTxt(r)}${r.anlage?' · '+esc(r.anlage):''}${r.auftrag?' · Auftrag '+esc(r.auftrag):''}</td></tr>`;
     lines(r).forEach(l=>{pos++;const s=Math.round(l.q*l.p*100)/100;net+=s;
       rows+=`<tr><td>${pos}</td><td>${esc(l.t)}</td><td class="r">${dec(l.q)} ${l.u}</td><td class="r">${eur(l.p)}</td><td class="r">${eur(s)}</td></tr>`});
   });
-  const tax=net*ust/100,ds=g.map(r=>r.datum).filter(Boolean).sort();
+  const tax=net*ust/100,ds=g.flatMap(r=>getTage(r).map(t=>t.datum)).filter(Boolean).sort();
   const leist=ds.length?(ds[0]===ds[ds.length-1]?fmtDate(ds[0]):fmtDate(ds[0])+' – '+fmtDate(ds[ds.length-1])):'';
   const br=s=>esc(s).replace(/\n/g,'<br>');
   return `<div class="inv"><div class="firma"><img class="ilogo" src="${LOGO}"><br>${br(settings.firma)}</div>
@@ -560,7 +632,7 @@ function doSage(){
     let pos=0;
     g.forEach(r=>lines(r).forEach(l=>{
       pos++;
-      out.push([ 'Rechnung',fmtDate(today()),g[0].kundennr,g[0].kunde,pos,l.a,l.t,dec(l.q),l.u,dec(l.p),dec(num(settings.ust)),dec(l.q*l.p),r.nr,r.auftrag,fmtDate(r.datum) ].map(cell).join(';'));
+      out.push([ 'Rechnung',fmtDate(today()),g[0].kundennr,g[0].kunde,pos,l.a,l.t,dec(l.q),l.u,dec(l.p),dec(num(settings.ust)),dec(l.q*l.p),r.nr,r.auftrag,fmtDate(period(r).at(-1)) ].map(cell).join(';'));
     }));
   });
   if(out.length<2)return toast('Keine abrechenbaren Positionen');
@@ -580,26 +652,72 @@ $('bMark').onclick=()=>markSel(true);
 $('bUnmark').onclick=()=>markSel(false);
 
 /* ---------- Export / Backup ---------- */
+function val(r,k){
+  if(k[0]!=='_')return r[k];
+  const T=getTage(r),ds=period(r),s=f=>T.reduce((a,t)=>a+f(t),0);
+  return ({_von:fmtDate(ds[0]),_bis:fmtDate(ds[ds.length-1]),_tage:T.length,_an:s(t=>span(t.anBeginn,t.anEnde)),_arb:s(workMinT),_rue:s(t=>span(t.rueBeginn,t.rueEnde)),_km:s(t=>num(t.km))})[k];
+}
 $('bCsv').onclick=()=>{
   if(!reports.length)return toast('Keine Berichte');
-  const cols=[['nr','Nummer'],['datum','Datum'],['techniker','Techniker'],['auftrag','Auftrag'],['art','Art'],['status','Status'],['kunde','Kunde'],['kundennr','Kundennr'],['ansprechpartner','Ansprechpartner'],['adresse','Adresse'],['telefon','Telefon'],['anlage','Anlage'],['serial','Seriennr'],['anBeginn','Anfahrt_ab'],['anEnde','Anfahrt_an'],['beginn','Arbeit_von'],['ende','Arbeit_bis'],['pause','Pause_Min'],['rueBeginn','Rueckfahrt_ab'],['rueEnde','Rueckfahrt_an'],['km','Fahrstrecke_km'],['fehler','Fehler'],['arbeiten','Arbeiten'],['notizen','Hinweise'],['abgerechnetAm','Abgerechnet_am']];
+  const cols=[['nr','Nummer'],['datum','Datum'],['techniker','Techniker'],['auftrag','Auftrag'],['art','Art'],['status','Status'],['kunde','Kunde'],['kundennr','Kundennr'],['ansprechpartner','Ansprechpartner'],['adresse','Adresse'],['telefon','Telefon'],['anlage','Anlage'],['serial','Seriennr'],['_von','Datum_von'],['_bis','Datum_bis'],['_tage','Tage'],['_an','Anfahrt_Min'],['_arb','Arbeitszeit_Min'],['_rue','Rueckfahrt_Min'],['_km','Fahrstrecke_km'],['fehler','Fehler'],['arbeiten','Arbeiten'],['notizen','Hinweise'],['abgerechnetAm','Abgerechnet_am']];
   const lines=[cols.map(x=>cell(x[1])).concat(cell('Material')).join(';')];
   reports.slice().sort((a,b)=>(a.datum||'').localeCompare(b.datum||'')).forEach(r=>
-    lines.push(cols.map(x=>cell(r[x[0]])).concat(cell((r.material||[]).map(m=>m.m+' x '+m.b).join(' | '))).join(';')));
+    lines.push(cols.map(x=>cell(val(r,x[0]))).concat(cell((r.material||[]).map(m=>m.m+' x '+m.b).join(' | '))).join(';')));
   download(`serviceberichte_${today()}.csv`,'\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8');
 };
 $('bBackup').onclick=()=>download(`backup_serviceberichte_${today()}.json`,JSON.stringify(reports),'application/json');
 $('bImport').onclick=()=>$('fImport').click();
 $('fImport').onchange=async e=>{
-  const f=e.target.files[0];if(!f)return;
-  try{
-    const data=JSON.parse(await f.text());
-    if(!Array.isArray(data))throw new Error('Format');
-    let n=0;data.forEach(r=>{if(!r||!r.id)return;const i=reports.findIndex(x=>x.id===r.id);if(i<0){reports.push(r);n++}else if((r.updated||'')>(reports[i].updated||'')){reports[i]=r;n++}});
-    await persist();renderList();toast(`${n} Bericht(e) übernommen`);
-  }catch(err){alert('Datei konnte nicht gelesen werden.')}
+  let n=0,bad=0;
+  for(const f of e.target.files){
+    try{
+      const data=JSON.parse(await f.text());
+      if(!Array.isArray(data))throw new Error('Format');
+      data.forEach(r=>{
+        if(!r||!r.id)return;
+        const i=reports.findIndex(x=>x.id===r.id);
+        if(i<0){reports.push(r);n++}
+        else if((r.updated||'')>(reports[i].updated||'')){
+          const old=reports[i];reports[i]={...r};
+          if(old.abgerechnet){reports[i].abgerechnet=old.abgerechnet;reports[i].abgerechnetAm=old.abgerechnetAm}
+          n++;
+        }
+      });
+    }catch(err){bad++}
+  }
+  try{await persist();renderList();toast(`${n} Bericht(e) übernommen`+(bad?` · ${bad} Datei(en) nicht lesbar`:''))}
+  catch(err){alert('Fehler beim Speichern: '+err.message)}
   e.target.value='';
 };
+
+/* ---------- Ans Büro senden ---------- */
+const needSend=r=>!r.gesendetAm||(r.updated||'')>r.gesendetAm;
+function updSend(){
+  const n=reports.filter(needSend).length;
+  $('bSendNew').textContent=`Neue Berichte senden (${n})`;$('bSendNew').disabled=!n;
+}
+async function sendReports(rs){
+  if(!rs.length)return toast('Keine Berichte zum Senden');
+  const tech=String(rs[0].techniker||'Techniker').replace(/[^\p{L}\p{N}]+/gu,'_');
+  const name=`Berichte_${tech}_${today()}.json`,text=JSON.stringify(rs);
+  const file=new File([text],name,{type:'application/json'});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      await navigator.share({files:[file],title:'Servicebericht',text:`${rs.length} Servicebericht(e) von ${rs[0].techniker||''}`});
+    }else{
+      download(name,text,'application/json');toast('Datei gespeichert – bitte per Mail ans Büro schicken');
+    }
+  }catch(err){
+    if(err&&err.name==='AbortError')return toast('Senden abgebrochen');
+    download(name,text,'application/json');toast('Datei gespeichert – bitte per Mail ans Büro schicken');
+  }
+  const now=new Date().toISOString();
+  rs.forEach(r=>{const x=reports.find(y=>y.id===r.id);if(x)x.gesendetAm=now});
+  try{await persist()}catch(e){}
+  renderList();
+}
+$('bSendNew').onclick=()=>sendReports(reports.filter(needSend));
+$('bSendSel').onclick=()=>{const rs=selected();rs.length?sendReports(rs):toast('Bitte zuerst Berichte markieren')};
 
 load().then(renderList);
 </script>
