@@ -162,7 +162,8 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
   <div class="mainc">
     <div class="bar">
     <input id="q" type="search" placeholder="Suchen (Kunde, Techniker, Nr., Anlage …)">
-    <select id="fStatus"><option value="">Alle Status</option><option>Offen</option><option>Erledigt</option><option>Folgeeinsatz</option></select>
+    <select id="fTech"><option value="">Alle Techniker</option></select>
+    <select id="fStatus"><option value="">Alle Status</option><option value="_offen">Alle offenen (Offen + Folgeeinsatz)</option><option>Offen</option><option>Erledigt</option><option>Folgeeinsatz</option></select>
     <select id="fAbr" class="o-only"><option value="">Abrechnung: alle</option><option value="offen">Nicht abgerechnet</option><option value="ja">Abgerechnet</option></select>
   </div>
 
@@ -179,7 +180,7 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
       <div class="grid">
         <div><label>Berichtsnummer</label><input id="nr" readonly></div>
         <div><label>Datum (Einsatzbeginn) *</label><input id="datum" type="date" required></div>
-        <div><label>Techniker *</label><input id="techniker" required></div>
+        <div><label>Techniker *</label><input id="techniker" required list="dlTech"><datalist id="dlTech"></datalist></div>
         <div><label>Auftragsnummer</label><input id="auftrag"></div>
         <div><label>Art des Einsatzes</label>
           <select id="art"><option>Wartung</option><option>Reparatur</option><option>Störung</option><option>Installation</option><option>Inspektion</option><option>Sonstiges</option></select></div>
@@ -273,7 +274,22 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
 <!-- BÜRO -->
 <section id="vOffice" class="hide o-only">
   <div class="card">
+    <h2>Auslastung der Techniker</h2>
+    <div class="grid" style="margin-bottom:10px">
+      <div><label>Zeitraum</label><select id="tPreset"><option value="week">Diese Woche</option><option value="nweek">Nächste Woche</option><option value="lweek">Letzte Woche</option><option value="month">Dieser Monat</option><option value="nmonth">Nächster Monat</option><option value="lmonth">Letzter Monat</option><option value="year">Dieses Jahr</option><option value="custom">Eigener Zeitraum</option></select></div>
+      <div><label>von</label><input id="tFrom" type="date"></div>
+      <div><label>bis</label><input id="tTo" type="date"></div>
+    </div>
+    <div class="scroll" id="oAusl"></div>
+    <p class="hint">Verfügbar = Wochenstunden aus dem Technikerstamm (Mo–Fr, abzüglich Abwesenheiten; Feiertage bitte als Abwesenheit eintragen). Belegt = Arbeitszeit + Fahrzeit aus den Berichten nach Einsatztag. Zeile anklicken = Berichte des Technikers.</p>
+  </div>
+  <div class="card">
+    <h2>Techniker verwalten</h2>
+    <div id="oTechs"></div>
+  </div>
+  <div class="card">
     <h2>Offene Berichte</h2>
+    <div class="row" style="margin-bottom:8px"><select id="oTech" style="width:auto"><option value="">Alle Techniker</option></select></div>
     <p class="hint" id="oInfo"></p>
     <div class="scroll" id="oOpen"></div>
     <div class="row" style="margin-top:10px"><button class="btn sec sm" id="oToBill">Erledigte, noch nicht abgerechnete anzeigen</button></div>
@@ -457,7 +473,8 @@ function updSel(){
 }
 function renderList(){
   const q=$('q').value.toLowerCase().trim(), st=$('fStatus').value, ab=$('fAbr').value;
-  visible=reports.filter(r=>(!st||r.status===st)&&(!ab||(ab==='ja'?r.abgerechnet:!r.abgerechnet))&&(!q||JSON.stringify([r.nr,r.kunde,r.kundennr,r.techniker,r.anlage,r.serial,r.auftrag,r.adresse,r.fehler,r.arbeiten,r.intern]).toLowerCase().includes(q)))
+  const tf=$('fTech').value;
+  visible=reports.filter(r=>(!st||(st==='_offen'?r.status!=='Erledigt':r.status===st))&&(!tf||r.techniker===tf)&&(!ab||(ab==='ja'?r.abgerechnet:!r.abgerechnet))&&(!q||JSON.stringify([r.nr,r.kunde,r.kundennr,r.techniker,r.anlage,r.serial,r.auftrag,r.adresse,r.fehler,r.arbeiten,r.intern]).toLowerCase().includes(q)))
     .sort((a,b)=>(b.datum||'').localeCompare(a.datum||'')||(b.nr||'').localeCompare(a.nr||''));
   $('list').innerHTML=visible.length?visible.map(r=>`<div class="item" data-id="${r.id}">
     <input type="checkbox" class="chk sel" data-id="${r.id}" ${sel.has(r.id)?'checked':''}>
@@ -467,7 +484,7 @@ function renderList(){
   $('modeInfo').textContent=mode==='datei'
     ?'Speicherort: Dateien „berichte.json“ und „einstellungen.json“ neben der EXE. Bitte regelmäßig sichern.'
     :'Speicherort: dieser Browser auf diesem Gerät. Bitte regelmäßig „Backup speichern“ nutzen.';
-  updSel();updSend();$('bTestDel').classList.toggle('hide',!(reports.some(r=>r.test)||firmen.some(f=>f.test)));
+  fillTechSelects();updSel();updSend();$('bTestDel').classList.toggle('hide',!(reports.some(r=>r.test)||firmen.some(f=>f.test)));
 }
 $('list').onclick=e=>{
   const c=e.target.closest('.sel');
@@ -475,7 +492,7 @@ $('list').onclick=e=>{
   const it=e.target.closest('.item');if(it)openForm(reports.find(r=>r.id===it.dataset.id));
 };
 $('chkAll').onchange=e=>{visible.forEach(r=>e.target.checked?sel.add(r.id):sel.delete(r.id));renderList()};
-$('q').oninput=renderList;$('fStatus').onchange=renderList;$('fAbr').onchange=renderList;
+$('q').oninput=renderList;$('fTech').onchange=renderList;$('fStatus').onchange=renderList;$('fAbr').onchange=renderList;
 
 /* ---------- Formular ---------- */
 function nextNr(){
@@ -973,18 +990,19 @@ const h1=m=>(m/60).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFracti
 function csvDownload(name,head,rows){
   download(name,'\ufeff'+[head,...rows].map(r=>r.map(cell).join(';')).join('\r\n'),'text/csv;charset=utf-8');
 }
-function renderOffice(){renderOpen();renderWartung();renderAus();renderBackupInfo()}
+function renderOffice(){renderAusl();renderTechs();renderOpen();renderWartung();renderAus();renderBackupInfo()}
 
 function renderOpen(){
-  const op=reports.filter(r=>r.status!=='Erledigt').sort((a,b)=>lastDate(a).localeCompare(lastDate(b)));
-  const cnt=s=>op.filter(r=>r.status===s).length,ub=reports.filter(r=>r.status==='Erledigt'&&!r.abgerechnet).length;
+  const ot=$('oTech').value,op=reports.filter(r=>r.status!=='Erledigt'&&(!ot||r.techniker===ot)).sort((a,b)=>lastDate(a).localeCompare(lastDate(b)));
+  const cnt=s=>op.filter(r=>r.status===s).length,ub=reports.filter(r=>r.status==='Erledigt'&&!r.abgerechnet&&(!ot||r.techniker===ot)).length;
   $('oInfo').textContent=`${cnt('Offen')} offen · ${cnt('Folgeeinsatz')} Folgeeinsatz · ${ub} erledigt, aber noch nicht abgerechnet`;
   $('oOpen').innerHTML=op.length?`<table class="tbl"><tr><th>Bericht</th><th>Kunde</th><th>Techniker</th><th>Einsatz</th><th>Status</th><th class="r">Alter</th></tr>${op.map(r=>{
     const age=Math.max(0,-daysFrom(lastDate(r)||today()));
     return `<tr class="clk" data-id="${r.id}"><td>${esc(r.nr)}</td><td>${esc(r.kunde)}</td><td>${esc(r.techniker)}</td><td>${periodTxt(r)}</td><td><span class="tag t-${esc(r.status)}">${esc(r.status)}</span></td><td class="r ${age>7?'late':''}">${age} Tage</td></tr>`}).join('')}</table>`
     :'<div class="empty">Keine offenen Berichte.</div>';
 }
-$('oToBill').onclick=()=>{$('fStatus').value='Erledigt';$('fAbr').value='offen';$('q').value='';renderList();show('list')};
+$('oTech').onchange=renderOpen;
+$('oToBill').onclick=()=>{$('fTech').value='';$('fStatus').value='Erledigt';$('fAbr').value='offen';$('q').value='';renderList();show('list')};
 
 function wartungen(){
   const m={};
@@ -1015,7 +1033,7 @@ $('bWCsv').onclick=()=>{
   csvDownload(`wartungstermine_${today()}.csv`,['Faellig','Kunde','Kundennr','Maschine','Seriennr','Letzter_Bericht','Tage_bis_faellig'],
     l.map(w=>[fmtDate(w.due),w.r.kunde,w.r.kundennr||'',w.r.anlage||'',w.r.serial||'',w.r.nr,w.days]));
 };
-$('vOffice').addEventListener('click',e=>{const tr=e.target.closest('tr.clk');if(tr)openForm(reports.find(r=>r.id===tr.dataset.id))});
+$('vOffice').addEventListener('click',e=>{const tr=e.target.closest('tr.clk');if(tr&&tr.dataset.id)openForm(reports.find(r=>r.id===tr.dataset.id))});
 
 const isoD=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 function presetDates(p){
@@ -1322,7 +1340,99 @@ $('fKon').onchange=()=>{
 };
 $('fMas').onchange=applyMas;
 
+/* ---------- Techniker, Filter, Auslastung (Büro) ---------- */
+const techs=()=>(settings.techs=Array.isArray(settings.techs)?settings.techs:[]);
+const nk=s=>String(s||'').trim().toLowerCase();
+const techOf=n=>techs().find(t=>nk(t.name)===nk(n)||(t.kuerzel&&nk(t.kuerzel)===nk(n)))||null;
+const techNames=()=>[...new Set([...reports.map(r=>(r.techniker||'').trim()),...techs().filter(t=>!t.inaktiv).map(t=>t.name)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
+function fillTechSelects(){
+  const l=techNames(),opt=(v)=>`<option value="">${v}</option>`+l.map(n=>`<option>${esc(n)}</option>`).join('');
+  [['fTech','Alle Techniker'],['oTech','Alle Techniker']].forEach(([id,t])=>{const e=$(id),v=e.value;e.innerHTML=opt(t);e.value=l.includes(v)?v:''});
+  $('dlTech').innerHTML=l.map(n=>`<option value="${esc(n)}">`).join('');
+}
+function perDates(p){
+  const n=new Date(),y=n.getFullYear(),m=n.getMonth(),dow=(n.getDay()+6)%7,mon=new Date(y,m,n.getDate()-dow);
+  const wk=k=>[new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+7*k),new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+7*k+6)];
+  return ({week:wk(0),nweek:wk(1),lweek:wk(-1),month:[new Date(y,m,1),new Date(y,m+1,0)],nmonth:[new Date(y,m+1,1),new Date(y,m+2,0)],lmonth:[new Date(y,m-1,1),new Date(y,m,0)],year:[new Date(y,0,1),new Date(y,11,31)]}[p]||[n,n]).map(isoD);
+}
+function capHours(t,from,to){
+  const per=(num(t.stdWoche)||0)/5;let h=0;
+  for(let d=new Date(from+'T12:00:00');isoD(d)<=to;d.setDate(d.getDate()+1)){
+    const w=d.getDay();if(w===0||w===6)continue;
+    const s=isoD(d);if((t.abw||[]).some(a=>a.von&&s>=a.von&&s<=(a.bis||a.von)))continue;
+    h+=per;
+  }
+  return h;
+}
+function auslastung(from,to){
+  const m=new Map();
+  const get=n=>{const t=techOf(n),k=t?'t:'+t.id:'n:'+nk(n);if(!m.has(k))m.set(k,{name:t?t.name:n,t,arb:0,fz:0,open:0,n:0});return m.get(k)};
+  techs().filter(t=>!t.inaktiv).forEach(t=>get(t.name));
+  reports.forEach(r=>{
+    if(!r.techniker)return;
+    const x=get(r.techniker);let hit=false;
+    getTage(r).forEach(d=>{const ds=d.datum||r.datum;if(ds>=from&&ds<=to){x.arb+=workMinT(d);x.fz+=span(d.anBeginn,d.anEnde)+span(d.rueBeginn,d.rueEnde);hit=true}});
+    if(hit)x.n++;
+    if(r.status!=='Erledigt')x.open++;
+  });
+  return [...m.values()].map(x=>({...x,cap:x.t?capHours(x.t,from,to):0})).sort((a,b)=>a.name.localeCompare(b.name,'de'));
+}
+function renderAusl(){
+  let from=$('tFrom').value,to=$('tTo').value;
+  if(!from||!to||from>to)return $('oAusl').innerHTML='<div class="empty">Bitte Zeitraum wählen.</div>';
+  const L=auslastung(from,to),hh=m=>h1(m);
+  $('oAusl').innerHTML=L.length?`<table class="tbl"><tr><th>Techniker</th><th>Qualifikation</th><th class="r">Verfügbar Std.</th><th class="r">Arbeit Std.</th><th class="r">Fahrzeit Std.</th><th style="min-width:140px">Auslastung</th><th class="r">Offene Berichte</th></tr>${L.map(x=>{
+    const used=(x.arb+x.fz)/60,pct=x.cap>0?Math.round(used/x.cap*100):null,col=pct===null?'#9aa5b1':pct>100?'var(--bad)':pct>=85?'var(--warn)':'var(--ok)';
+    return `<tr class="clk" data-tech="${esc(x.name)}"><td><b>${esc(x.name)}</b>${x.t&&x.t.kuerzel?' <small>('+esc(x.t.kuerzel)+')</small>':''}${x.t?'':' <small>(nicht im Stamm)</small>'}</td><td>${esc(x.t?x.t.qual:'')}</td><td class="r">${x.t?(Math.round(x.cap*10)/10).toLocaleString('de-DE'):'–'}</td><td class="r">${hh(x.arb)}</td><td class="r">${hh(x.fz)}</td>
+    <td>${pct===null?'<small>keine Kapazität hinterlegt</small>':`<div style="background:#e9eff7;border-radius:6px;height:14px;overflow:hidden"><div style="width:${Math.min(100,pct)}%;height:100%;background:${col}"></div></div><b style="color:${col}">${pct} %</b>`}</td><td class="r ${x.open?'soon':''}">${x.open}</td></tr>`}).join('')}</table>`:'<div class="empty">Noch keine Techniker. Unten „Techniker verwalten“.</div>';
+}
+function setAuslPreset(){const p=$('tPreset').value;if(p!=='custom'){[$('tFrom').value,$('tTo').value]=perDates(p)}renderAusl()}
+$('tPreset').onchange=setAuslPreset;$('tFrom').onchange=$('tTo').onchange=()=>{$('tPreset').value='custom';renderAusl()};
+$('oAusl').addEventListener('click',e=>{const tr=e.target.closest('tr[data-tech]');if(!tr)return;$('fTech').value=tr.dataset.tech;$('fStatus').value='';$('fAbr').value='';$('q').value='';renderList();show('list')});
+
+/* Techniker verwalten */
+let tEdit=null;
+function renderTechs(){
+  const L=techs().slice().sort((a,b)=>a.name.localeCompare(b.name,'de'));
+  let h=`<div class="row" style="margin-bottom:10px"><button class="btn sec sm" data-a="tnew">+ Techniker</button></div>`;
+  if(tEdit!==null){
+    const t=tEdit==='new'?{abw:[]}:techs().find(x=>x.id===tEdit)||{abw:[]};
+    h+=`<div class="card" style="background:#f7f9fc"><h2>${tEdit==='new'?'Techniker anlegen':'Techniker bearbeiten'}</h2><div class="grid">
+    <div><label>Name *</label><input id="t_name" value="${esc(t.name||'')}"></div>
+    <div><label>Kürzel (wie auf dem Gerät)</label><input id="t_kz" maxlength="6" value="${esc(t.kuerzel||'')}"></div>
+    <div><label>Verfügbare Arbeitszeit (Std. pro Woche)</label><input id="t_std" type="number" min="0" step="0.5" value="${esc(t.stdWoche??40)}"></div>
+    <div><label>Arbeitstage pro Woche</label><input id="t_tage" type="number" min="0" max="7" step="0.5" value="${esc(t.tageWoche??5)}"></div>
+    <div class="wide"><label>Qualifikation / Fachgebiete (z. B. CNC, Hydraulik, Elektrik, Laser)</label><input id="t_qual" value="${esc(t.qual||'')}"></div>
+    <div class="wide"><label>Notiz</label><input id="t_note" value="${esc(t.note||'')}"></div></div>
+    <h2 style="margin-top:14px">Abwesenheiten (Urlaub, Schulung, Krank)</h2><div id="tAbw">${(t.abw||[]).map(abwRow).join('')}</div>
+    <div class="row" style="margin-top:8px"><button type="button" class="btn sec sm" data-a="tabw">+ Abwesenheit</button></div>
+    <div class="row" style="margin-top:12px"><button class="btn sm" data-a="tsave">Speichern</button><button class="btn sec sm" data-a="tcancel">Abbrechen</button>${tEdit==='new'?'':`<button class="btn del sm" data-a="tdel">Löschen</button><label style="display:flex;gap:6px;align-items:center;margin:0 0 0 8px"><input type="checkbox" id="t_inakt" class="chk" ${t.inaktiv?'checked':''}> nicht mehr aktiv</label>`}</div></div>`;
+  }
+  h+=L.length?`<div class="scroll"><table class="tbl"><tr><th>Name</th><th>Kürzel</th><th>Qualifikation</th><th class="r">Std./Woche</th><th class="r">Tage/Woche</th><th class="r">Std./Tag</th></tr>${L.map(t=>`<tr class="clk" data-a="tedit" data-i="${t.id}" style="${t.inaktiv?'opacity:.5':''}"><td>${esc(t.name)}${t.inaktiv?' <small>(inaktiv)</small>':''}</td><td>${esc(t.kuerzel)}</td><td>${esc(t.qual)}</td><td class="r">${esc(t.stdWoche)}</td><td class="r">${esc(t.tageWoche)}</td><td class="r">${num(t.tageWoche)?(Math.round(num(t.stdWoche)/num(t.tageWoche)*10)/10).toLocaleString('de-DE'):''}</td></tr>`).join('')}</table></div>`:'<div class="empty">Noch keine Techniker angelegt.</div>';
+  $('oTechs').innerHTML=h;
+}
+const abwRow=a=>`<div class="row abw" style="margin-bottom:6px"><input type="date" class="a-von" value="${esc(a.von||'')}" style="width:auto"><span>bis</span><input type="date" class="a-bis" value="${esc(a.bis||'')}" style="width:auto"><input class="a-txt" placeholder="Grund" value="${esc(a.grund||'')}" style="flex:1;min-width:120px"><button type="button" class="btn del sm" data-a="tabwdel">✕</button></div>`;
+$('oTechs').addEventListener('click',async e=>{
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='tnew'){tEdit='new';renderTechs();return}
+  if(a==='tedit'){tEdit=b.dataset.i;renderTechs();return}
+  if(a==='tcancel'){tEdit=null;renderTechs();return}
+  if(a==='tabw'){$('tAbw').insertAdjacentHTML('beforeend',abwRow({}));return}
+  if(a==='tabwdel'){b.closest('.abw').remove();return}
+  const save=async()=>{try{await persistSettings()}catch(err){alert('Fehler beim Speichern: '+err.message)}tEdit=null;renderTechs();renderAusl();fillTechSelects()};
+  if(a==='tdel'){const t=techs().find(x=>x.id===tEdit);if(!t||!confirm(`Techniker „${t.name}“ aus dem Stamm löschen? Berichte bleiben erhalten.`))return;settings.techs=techs().filter(x=>x.id!==tEdit);await save();return}
+  if(a==='tsave'){
+    const name=$('t_name').value.trim();if(!name)return toast('Bitte den Namen eintragen');
+    const o={name,kuerzel:$('t_kz').value.trim().toUpperCase(),stdWoche:num($('t_std').value),tageWoche:num($('t_tage').value),qual:$('t_qual').value.trim(),note:$('t_note').value.trim(),
+      abw:[...document.querySelectorAll('#tAbw .abw')].map(r=>({von:r.querySelector('.a-von').value,bis:r.querySelector('.a-bis').value,grund:r.querySelector('.a-txt').value.trim()})).filter(x=>x.von)};
+    if(tEdit==='new')techs().push({id:uid(),...o});
+    else{const t=techs().find(x=>x.id===tEdit);if(t){Object.assign(t,o);if($('t_inakt').checked)t.inaktiv=true;else delete t.inaktiv}}
+    await save();toast('Techniker gespeichert ✓');
+  }
+});
+
 // Voreinstellung Auswertung
+$('tPreset').value='month';[$('tFrom').value,$('tTo').value]=perDates('month');
 $('aPreset').value='year';[$('aFrom').value,$('aTo').value]=presetDates('year');
 $('bTestDel').onclick=async()=>{
   const n=reports.filter(r=>r.test).length,m=firmen.filter(f=>f.test).length;
