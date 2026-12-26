@@ -223,7 +223,7 @@ details.card[open]>summary{margin-bottom:10px}
       <div class="grid">
         <div><label>Berichtsnummer</label><input id="nr" readonly></div>
         <div><label>Datum (Einsatzbeginn) *</label><input id="datum" type="date" required></div>
-        <div><label>Techniker *</label><input id="techniker" required list="dlTech"><datalist id="dlTech"></datalist></div>
+        <div><label>Techniker *</label><select id="technikerSel" required></select><input id="techniker" class="hide" list="dlTech" placeholder="Name des Technikers" style="margin-top:6px"><datalist id="dlTech"></datalist></div>
         <div><label>Auftragsnummer</label><input id="auftrag"></div>
         <div><label>Art des Einsatzes</label>
           <select id="art"><option>Wartung</option><option>Reparatur</option><option>Störung</option><option>Installation</option><option>Inspektion</option><option>Sonstiges</option></select></div>
@@ -411,6 +411,7 @@ details.card[open]>summary{margin-bottom:10px}
   </div>
   <div class="card">
     <h2>Techniker verwalten</h2>
+    <div class="row" style="margin-bottom:10px;align-items:center"><label style="margin:0">Standard für neue Berichte (dieses Gerät)</label><select id="o_defTech" style="width:auto;max-width:260px"></select></div>
     <div id="oTechs"></div>
   </div>
   <div class="card">
@@ -466,6 +467,11 @@ details.card[open]>summary{margin-bottom:10px}
 
 <!-- EINSTELLUNGEN -->
 <section id="vSet" class="hide">
+  <div class="card">
+    <h2>Standard-Techniker</h2>
+    <select id="s_defTech"></select>
+    <p class="hint" style="margin:8px 0 0">Dieser Techniker ist bei jedem neuen Bericht vorausgewählt (nur auf diesem Gerät). Im Bericht kannst du ihn trotzdem ändern.</p>
+  </div>
   <div class="card">
     <h2>Modus dieses Geräts</h2>
     <div class="row"><select id="s_role" style="max-width:260px"><option value="tech">Techniker</option><option value="office">Büro (Passwort)</option></select><button class="btn sm" id="bRole">Umstellen</button></div>
@@ -781,7 +787,7 @@ function openForm(r,preset){
   if(!r){
     $('nr').value=nextNr();
     $('datum').value=today();
-    $('techniker').value=localStorage.getItem('sb_techniker')||'';
+    $('techniker').value=defTechName();
   }
   $('tage').innerHTML='';
   (r?getTage(r).map(t=>({...t,datum:t.datum||r.datum})):[{datum:$('datum').value,pause:'0'}]).forEach(addTag);
@@ -800,6 +806,7 @@ function openForm(r,preset){
   if(preset&&preset.firma){$('fFirma').value=preset.firma.id;applyFirma(preset.firma);if(preset.maschine){$('fMas').value=preset.maschine.id;applyMas()}}
   if(preset&&!preset.firma){if(preset.kunde)$('kunde').value=preset.kunde;if(preset.masch)$('anlage').value=preset.masch}
   if(preset&&preset.tech)$('techniker').value=preset.tech;
+  techSelSync();
   formEinsatz=preset&&preset.einsatz||'';
   if(preset&&preset.art)$('art').value=preset.art;
   if(preset&&preset.datum){$('datum').value=preset.datum;const d=$('tage').querySelector('.d-datum');if(d)d.value=preset.datum}
@@ -895,7 +902,7 @@ function shrink(file,max,q){
 
 /* ---------- Einstellungen ---------- */
 const SET_MAP={std:'s_std',km:'s_km',ust:'s_ust',rund:'s_rund',aArb:'s_aArb',aKm:'s_aKm',fz:'s_fz',aFz:'s_aFz',kuerzel:'s_kuerzel',aMat:'s_aMat',firma:'s_firma',zahl:'s_zahl'};
-$('bSet').onclick=()=>{roleInfo();renderLogPanels();Object.entries(SET_MAP).forEach(([k,id])=>$(id).value=settings[k]??'');show('set')};
+$('bSet').onclick=()=>{roleInfo();fillDefTech();renderLogPanels();Object.entries(SET_MAP).forEach(([k,id])=>$(id).value=settings[k]??'');show('set')};
 $('bSetSave').onclick=async()=>{
   const oldS={...settings};Object.entries(SET_MAP).forEach(([k,id])=>settings[k]=$(id).value);
   {const ch=Object.keys(SET_MAP).filter(k=>String(oldS[k]??'')!==String(settings[k]??''));if(ch.length)logAdd('Einstellungen','','','geändert',ch.map(k=>({std:'Stundensatz',km:'km-Satz',ust:'USt',rund:'Rundung',aArb:'Art.-Nr. Arbeit',aKm:'Art.-Nr. km',fz:'Fahrzeit-Satz',aFz:'Art.-Nr. Fahrzeit',kuerzel:'Kürzel',aMat:'Art.-Nr. Material',firma:'Rechnungskopf',zahl:'Zahlungshinweis'}[k]||k)).join(', '))}
@@ -1205,7 +1212,7 @@ const h1=m=>(m/60).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFracti
 function csvDownload(name,head,rows){
   download(name,'\ufeff'+[head,...rows].map(r=>r.map(cell).join(';')).join('\r\n'),'text/csv;charset=utf-8');
 }
-function renderOffice(){renderKpi();renderLogPanels();renderAusl();renderTechs();renderArt();renderChkTpl();renderOpen();renderWartung();renderAus();renderBackupInfo()}
+function renderOffice(){fillDefTech();renderKpi();renderLogPanels();renderAusl();renderTechs();renderArt();renderChkTpl();renderOpen();renderWartung();renderAus();renderBackupInfo()}
 
 function renderOpen(){
   const ot=$('oTech').value,op=reports.filter(r=>r.status!=='Erledigt'&&(!ot||r.techniker===ot)).sort((a,b)=>lastDate(a).localeCompare(lastDate(b)));
@@ -2392,6 +2399,37 @@ $('bKPdf').onclick=async()=>{
   b.disabled=false;b.textContent='Als PDF speichern';
 };
 $('kJahr').onchange=$('kOpen').onchange=renderKpi;
+
+
+/* ---------- Techniker-Auswahl & Standard-Techniker ---------- */
+function techChoices(){const a=techSrc().filter(t=>!t.inaktiv).map(t=>t.name).sort((x,y)=>x.localeCompare(y,'de'));return a.length?a:techNames()}
+function defTechName(){
+  const id=localStorage.getItem('sb_me'),t=id&&techSrc().find(x=>x.id===id&&!x.inaktiv);
+  return t?t.name:(localStorage.getItem('sb_defName')||localStorage.getItem('sb_techniker')||'');
+}
+function techSelSync(){
+  const L=techChoices(),v=$('techniker').value.trim(),s=$('technikerSel');
+  s.innerHTML='<option value="">– Techniker wählen –</option>'+L.map(n=>`<option>${esc(n)}</option>`).join('')+'<option value="__o">Anderer Name …</option>';
+  s.value=v?(L.includes(v)?v:'__o'):'';
+  $('techniker').classList.toggle('hide',s.value!=='__o');$('techniker').required=s.value==='__o';
+}
+$('technikerSel').onchange=()=>{
+  const s=$('technikerSel');
+  if(s.value==='__o'){$('techniker').classList.remove('hide');$('techniker').required=true;$('techniker').value='';$('techniker').focus()}
+  else{$('techniker').value=s.value;$('techniker').classList.add('hide');$('techniker').required=false}
+};
+function fillDefTech(){
+  const L=techChoices(),cur=defTechName(),hasMe=!!(localStorage.getItem('sb_me')&&techSrc().some(x=>x.id===localStorage.getItem('sb_me')))||!!localStorage.getItem('sb_defName');
+  ['s_defTech','o_defTech'].forEach(id=>{const e=$(id);e.innerHTML='<option value="">– keiner: zuletzt verwendeter Techniker –</option>'+L.map(n=>`<option>${esc(n)}</option>`).join('');e.value=hasMe&&L.includes(cur)?cur:''});
+}
+function setDefTech(name){
+  const t=name&&techSrc().find(x=>nk(x.name)===nk(name));
+  if(!name){localStorage.removeItem('sb_me');localStorage.removeItem('sb_defName')}
+  else if(t){localStorage.setItem('sb_me',t.id);localStorage.removeItem('sb_defName')}
+  else{localStorage.removeItem('sb_me');localStorage.setItem('sb_defName',name)}
+  fillDefTech();toast(name?`Standard-Techniker: ${name}`:'Kein Standard-Techniker – zuletzt verwendeter wird vorgeschlagen');
+}
+$('s_defTech').onchange=()=>setDefTech($('s_defTech').value);$('o_defTech').onchange=()=>setDefTech($('o_defTech').value);
 
 // Voreinstellung Auswertung
 $('tPreset').value='month';[$('tFrom').value,$('tTo').value]=perDates('month');
