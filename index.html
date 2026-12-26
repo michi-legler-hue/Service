@@ -15,6 +15,9 @@ header .logo{height:40px;width:auto;display:block}
 header h1{font-size:19px;margin:0;flex:1;color:#182c37;font-weight:800;letter-spacing:.2px;white-space:nowrap}header h1 .nm{text-transform:uppercase}header h1 .crm{background:var(--acc);color:#182c37;border-radius:7px;padding:1px 9px;margin-left:2px;letter-spacing:1.5px}
 #bHelp{font-weight:800}
 .card{position:relative}.hq{position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:50%;background:#e9eff7;color:var(--pri);font-weight:800;text-align:center;line-height:24px;cursor:pointer;font-size:14px;user-select:none}.hq:hover{background:var(--pri);color:#fff}
+#fileView .card{max-width:980px;width:100%}#fileView .fvb img{max-width:100%;max-height:74vh;border-radius:8px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-bottom:12px}.fgh{font-size:14px;margin:14px 0 8px;color:var(--pri);text-transform:none}.fgh small{font-weight:400;color:var(--mut)}
+.ftile{position:relative;border:1px solid var(--line);border-radius:10px;padding:6px;background:#fff;cursor:pointer;overflow:hidden}.ftile:hover{border-color:var(--pri)}.ftile img{width:100%;height:90px;object-fit:cover;border-radius:6px;display:block}.ftile .fic{height:90px;display:flex;align-items:center;justify-content:center;font-size:40px;background:#f1f5fa;border-radius:6px}.ftile .fnm{font-size:12px;font-weight:600;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ftile small{display:block;font-size:11px;color:var(--mut)}.ftile .fdel{position:absolute;top:4px;right:4px;width:22px;height:22px;border-radius:50%;border:0;background:rgba(24,44,55,.75);color:#fff;font-size:15px;line-height:20px;padding:0;cursor:pointer}
 #helpDlg .card{max-width:860px;width:100%;height:88vh;max-height:88vh;display:flex;flex-direction:column;padding:14px 16px}
 #helpDlg .hh{display:flex;gap:8px;align-items:center;margin-bottom:8px}#helpDlg .hh h2{margin:0;flex:0 0 auto}#helpDlg .hh input{flex:1}
 #helpToc{display:flex;gap:6px;flex-wrap:wrap;max-height:84px;overflow:auto;margin-bottom:8px}.hchip{border:1px solid var(--line);background:#f4f8fc;color:var(--pri);border-radius:14px;padding:3px 10px;font-size:12px;cursor:pointer;white-space:nowrap}.hchip:hover{background:var(--pri);color:#fff}
@@ -313,6 +316,13 @@ details.card[open]>summary{margin-bottom:10px}
     </div>
 
     <div class="card">
+      <h2>Dateien / Dokumente</h2>
+      <button type="button" class="btn sec sm" id="bDok">+ Datei anhängen</button><input type="file" id="fDok" multiple style="display:none">
+      <div id="dokList" style="margin-top:8px"></div>
+      <p class="hint">z. B. Prüfprotokolle, Lieferscheine, Schaltpläne. Die Dateien erscheinen auch gesammelt bei der Firma unter „Dateien“.</p>
+    </div>
+
+    <div class="card">
       <h2>Unterschrift Kunde</h2>
       <canvas id="sig"></canvas>
       <div class="row" style="margin-top:8px">
@@ -541,6 +551,7 @@ details.card[open]>summary{margin-bottom:10px}
   <div class="stick"><button class="btn" id="bSetSave">Einstellungen speichern</button></div>
 </section>
 </main>
+<div id="fileView" class="modal hide"><div class="card"><div class="row" style="margin-bottom:8px"><h2 class="fvt" style="flex:1;margin:0;text-transform:none;word-break:break-all"></h2><a class="btn sec sm fvo" target="_blank" rel="noopener">Öffnen</a><a class="btn sm fvd">Herunterladen</a><button class="btn sec sm fvx">Schließen</button></div><div class="fvb" style="text-align:center;overflow:auto;max-height:78vh"></div></div></div>
 <div id="helpDlg" class="modal hide"><div class="card">
   <div class="hh"><h2>Hilfe</h2><input id="helpQ" type="search" placeholder="Suchen … (z. B. Wartung, Foto, senden)"><button type="button" class="btn sec sm" id="helpClose">✕ Schließen</button></div>
   <div id="helpToc"></div>
@@ -828,7 +839,7 @@ function openForm(r,preset){
   (r&&r.material&&r.material.length?r.material:[{b:'',m:'',p:''}]).forEach(x=>addMat(x.b,x.m,x.p,x.a,x.e));
   $('kopieOn').checked=!!(r&&r.kopie);$('kopieAn').value=r&&r.kopieAn||'';kopieUI();
   chk=r&&r.check?JSON.parse(JSON.stringify(r.check)):{tpl:'',items:[]};chkFill();renderChk();
-  fotos=r?[...(r.fotos||[])]:[];renderPhotos();
+  fotos=r?[...(r.fotos||[])]:[];renderPhotos();dokus=r?[...(r.dateien||[])]:[];renderDok();
   standort=r&&r.standort?{...r.standort}:null;renderGeo();updMeta(r);
   $('sigName').value=r?r.sigName||'':'';
   const fo=r?(firmaById(r.firmaId)||firmaOf(r)):null;
@@ -854,7 +865,7 @@ function collect(){
   TF.forEach(k=>delete o[k]);
   o.material=[...$('mats').children].map(d=>{const i=d.querySelectorAll('input');return{b:i[0].value.trim(),m:i[1].value.trim(),p:i[2].value.trim(),a:d.dataset.nr||'',e:d.dataset.e||''}}).filter(x=>x.b||x.m);
   if(chk.items.length)o.check={tpl:chk.tpl,items:chk.items.map(x=>({t:x.t,s:x.s,n:x.n}))};else delete o.check;
-  o.fotos=fotos;
+  o.fotos=fotos;o.dateien=dokus;
   if($('fFirma').value)o.firmaId=$('fFirma').value;else delete o.firmaId;
   if(standort)o.standort=standort;else delete o.standort;
   o.unterschrift=sigDirty?cv.toDataURL('image/png'):'';
@@ -879,6 +890,7 @@ async function saveCur(){
     if(JSON.stringify(old.tage)!==JSON.stringify(o.tage)&&JSON.stringify(getTage(old))!==JSON.stringify(o.tage))ex.push('Zeiten geändert');
     if(JSON.stringify((old.material||[]).map(x=>[x.b,x.m,x.p]))!==JSON.stringify(o.material.map(x=>[x.b,x.m,x.p])))ex.push('Material geändert');
     if(JSON.stringify(old.check||null)!==JSON.stringify(o.check||null)){const mg=o.check?o.check.items.filter(x=>x.s==='mangel').length:0;ex.push('Checkliste geändert'+(mg?` (${mg} Mängel)`:''))}
+    if((old.dateien||[]).length!==(o.dateien||[]).length)ex.push(`Dateien: ${(old.dateien||[]).length} → ${(o.dateien||[]).length}`);
     if((old.fotos||[]).length!==o.fotos.length)ex.push(`Fotos: ${(old.fotos||[]).length} → ${o.fotos.length}`);else if((old.fotos||[]).some((x,i)=>x!==o.fotos[i]))ex.push('Foto beschriftet');
     if(!!old.unterschrift!==!!o.unterschrift||(old.unterschrift&&old.unterschrift!==o.unterschrift))ex.push('Unterschrift geändert');
     const d=[diffTxt(old,o,F),...ex].filter(Boolean).join('; ');
@@ -910,6 +922,33 @@ $('bNewPlan').onclick=()=>planNew({von:today()});
 $('pNew').onclick=()=>planEdit(null,{von:today()});
 $('bFirm').onclick=()=>{if(innerWidth<=700){fSelId=null;fEdit=null}renderFirmen();show('firmen')};
 function goBack(){const v=back||'firmen';renderList();renderFirmen();if(v==='office'&&OFFICE)renderOffice();if(v==='plan'&&OFFICE)renderPlan();if(v==='cal'&&!OFFICE)renderCal();show(((v==='office'||v==='plan')&&!OFFICE)||(v==='cal'&&OFFICE)?'firmen':v)}
+
+/* Dateien am Bericht */
+let dokus=[];
+function renderDok(){
+  $('dokList').innerHTML=dokus.map((d,i)=>`<div class="row" style="gap:8px;padding:4px 0;border-bottom:1px solid var(--line)"><span>${fIcon(d)}</span><a href="#" data-dv="${i}" style="flex:1;word-break:break-all">${esc(d.name)}</a><small>${fSize(d.size||0)}</small><button type="button" class="btn del sm" data-dd="${i}">✕</button></div>`).join('');
+}
+$('bDok').onclick=()=>$('fDok').click();
+$('fDok').onchange=async e=>{
+  for(const fl of e.target.files){
+    try{
+      let data,mime=fl.type||'application/octet-stream';
+      if(/^image\//.test(fl.type)){try{data=await shrink(fl,1600,.75);mime='image/jpeg'}catch(_){}}
+      if(!data){
+        const lim=mode==='datei'?25e6:2e6;
+        if(fl.size>lim){toast('„'+fl.name+'“ ist zu groß (max. '+Math.round(lim/1e6)+' MB'+(mode==='datei'?'':' im Browser')+')');continue}
+        data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(fl)});
+      }
+      dokus.push({id:uid(),name:fl.name||'Bild.jpg',mime,size:Math.round(data.length*0.75),data,created:nowIso(),erstelltVon:who()});
+    }catch(err){toast('„'+fl.name+'“ nicht lesbar')}
+  }
+  e.target.value='';renderDok();
+};
+$('dokList').onclick=e=>{
+  const v=e.target.closest('[data-dv]'),d=e.target.closest('[data-dd]');
+  if(v){e.preventDefault();fileView(null,null,'d'+v.dataset.dv,dokus)}
+  if(d){dokus.splice(+d.dataset.dd,1);renderDok()}
+};
 
 /* Fotos verkleinern */
 $('fFoto').onchange=async e=>{
@@ -1381,7 +1420,7 @@ const nowIso=()=>new Date().toISOString();
 const normN=s=>String(s||'').toLowerCase().replace(/\b(gmbh|mbh|ag|kg|ohg|ug|co|e\.?\s?k\.?)\b/g,'').replace(/[^a-z0-9äöüß]/g,'');
 const firmaName=f=>f?[f.name,f.zusatz].filter(Boolean).join(' – '):'';
 const firmaAddr=f=>[f.strasse,[f.plz,f.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-function touched(f){let m=f.updated||f.created||'';['kontakte','maschinen'].forEach(k=>(f[k]||[]).forEach(x=>{if((x.updated||'')>m)m=x.updated}));return m}
+function touched(f){let m=f.updated||f.created||'';['kontakte','maschinen','dateien'].forEach(k=>(f[k]||[]).forEach(x=>{if((x.updated||'')>m)m=x.updated}));return m}
 let _ix={v:-1};
 function ix(){
   if(_ix.v===fv)return _ix;
@@ -1414,6 +1453,55 @@ function custBlock(r){
   return l.join('<br>');
 }
 
+/* ---------- Dateien & Bilder (Firma / Maschine / Bericht-Fotos gesammelt) ---------- */
+const isImgM=m=>/^image\//.test(m||'');
+const fSize=n=>n>=1e6?(n/1e6).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1e3))+' KB';
+const fIcon=d=>/pdf/.test(d.mime||d.name)?'📕':/word|\.docx?$/i.test(d.mime+d.name)?'📘':/sheet|excel|\.xlsx?$|csv/i.test(d.mime+d.name)?'📗':/zip|rar|7z/i.test(d.mime+d.name)?'🗜️':'📄';
+function fileCount(f,rs){return alive(f.dateien).length+(rs||reportsOf(f)).reduce((n,r)=>n+(r.fotos||[]).length+(r.dateien||[]).length,0)}
+function fileBar(mid){
+  const f=firmaById(fSelId),ms=f?alive(f.maschinen):[];
+  return `<div class="row" style="margin-bottom:10px;gap:8px"><button class="btn sm" data-a="fup">+ Datei / Bild</button>${mid===''?`<select data-fzu style="max-width:260px"><option value="">Zuordnung: Firma allgemein</option>${ms.map(m=>`<option value="${m.id}">Maschine: ${esc(m.bezeichnung)}${m.serial?' ('+esc(m.serial)+')':''}</option>`).join('')}</select>`:''}<input type="file" multiple data-fin data-m="${mid}" style="display:none"></div>`;
+}
+function fileTile(d,f,del,src){
+  const a=`data-a="fview" data-i="${d.id}"${src?` data-src="${src}"`:''}`;
+  const who_=d.erstelltVon?' · '+esc(d.erstelltVon):'';
+  return `<div class="ftile" ${a}>${isImgM(d.mime)?`<img src="${d.data}" alt="">`:`<div class="fic">${fIcon(d)}</div>`}<div class="fnm" title="${esc(d.name)}">${esc(d.name)}</div><small>${d.created?fmtDate(d.created.slice(0,10)):''}${who_}${d.size?' · '+fSize(d.size):''}</small>${del?`<button class="fdel" data-a="fdel" data-i="${d.id}" title="Löschen">×</button>`:''}</div>`;
+}
+function galHTML(f,mid){
+  const L=alive(f.dateien).filter(d=>(d.m||'')===mid);
+  return L.length?`<div class="fgrid">${L.map(d=>fileTile(d,f,true)).join('')}</div>`:'<div class="empty" style="padding:10px">Noch keine Dateien.</div>';
+}
+function allFilesHTML(f,rs){
+  const F=alive(f.dateien),ms=alive(f.maschinen),out=[];
+  const gen=F.filter(d=>!d.m||!ms.some(m=>m.id===d.m));
+  if(gen.length)out.push(`<h3 class="fgh">🏢 Firma</h3><div class="fgrid">${gen.map(d=>fileTile(d,f,true)).join('')}</div>`);
+  ms.forEach(m=>{const L=F.filter(d=>d.m===m.id);if(L.length)out.push(`<h3 class="fgh">⚙️ Maschine: ${esc(m.bezeichnung)}${m.serial?' <small>('+esc(m.serial)+')</small>':''}</h3><div class="fgrid">${L.map(d=>fileTile(d,f,true)).join('')}</div>`)});
+  rs.slice().sort((a,b)=>(b.datum||'').localeCompare(a.datum||'')).forEach(r=>{
+    if(!(r.fotos||[]).length&&!(r.dateien||[]).length)return;
+    out.push(`<h3 class="fgh">📋 Bericht ${esc(r.nr||'')} <small>${periodTxt(r)}${r.anlage?' · '+esc(r.anlage):''}</small> <button class="btn sec sm" data-a="rep" data-i="${r.id}" style="margin-left:6px">Bericht öffnen</button></h3><div class="fgrid">${(r.dateien||[]).map((d,i)=>fileTile({...d,id:r.id},f,false,'d'+i)).join('')}${(r.fotos||[]).map((src,i)=>`<div class="ftile" data-a="fview" data-i="${r.id}" data-src="${i}"><img src="${src}" alt=""><div class="fnm">Foto ${i+1}</div><small>${r.datum?fmtDate(r.datum):''}</small></div>`).join('')}</div>`);
+  });
+  return out.length?out.join(''):'<div class="empty">Noch keine Dateien oder Bilder. Hier erscheint alles gesammelt: Dateien der Firma, ihrer Maschinen und alle Fotos aus den Serviceberichten.</div>';
+}
+function refreshGal(f){
+  const rs=reportsOf(f);
+  document.querySelectorAll('#fDetail [data-gal]').forEach(el=>{el.innerHTML=el.dataset.gal==='*'?allFilesHTML(f,rs):galHTML(f,el.dataset.gal)});
+  const t=document.querySelector('#fDetail [data-t=dateien] .cnt');if(t)t.textContent=fileCount(f,rs);
+}
+function dataBlob(url){const [h,b]=url.split(','),m=(h.match(/:(.*?);/)||[])[1]||'application/octet-stream',bin=atob(b),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:m})}
+function fileView(f,id,src,own){
+  let d;
+  if(own){d=own[+src.slice(1)];if(!d)return}
+  else if(src!==undefined&&src!==''&&src[0]==='d'){const r=reports.find(x=>x.id===id);d=r&&(r.dateien||[])[+src.slice(1)];if(!d)return}
+  else if(src!==undefined&&src!==''){const r=reports.find(x=>x.id===id);if(!r)return;d={name:'Foto '+(+src+1)+' – '+(r.nr||''),mime:'image/jpeg',data:r.fotos[+src]}}
+  else{d=(f.dateien||[]).find(x=>x.id===id);if(!d||d.deleted)return}
+  const box=$('fileView'),isI=isImgM(d.mime),url=URL.createObjectURL(dataBlob(d.data));
+  box.querySelector('.fvt').textContent=d.name;
+  box.querySelector('.fvb').innerHTML=isI?`<img src="${d.data}" alt="">`:`<div class="fic" style="font-size:64px;margin:20px">${fIcon(d)}</div><p>${esc(d.name)}</p>${d.mime==='application/pdf'?`<iframe src="${url}" style="width:100%;height:60vh;border:1px solid var(--line);border-radius:8px"></iframe>`:''}`;
+  box.querySelector('.fvo').href=url;box.querySelector('.fvd').href=url;box.querySelector('.fvd').download=d.name;
+  box.classList.remove('hide');box._url=url;
+}
+$('fileView').addEventListener('click',e=>{if(e.target.id==='fileView'||e.target.closest('.fvx')){$('fileView').classList.add('hide');if($('fileView')._url)URL.revokeObjectURL($('fileView')._url)}});
+
 /* Firmen zusammenführen (Techniker <-> Büro) */
 function mergeFirmen(inc){
   let n=0;const sn=seenF();
@@ -1438,7 +1526,7 @@ function mergeFirmen(inc){
     }else if(byName){FK.forEach(k=>{if(!String(l[k]||'').trim()&&String(x[k]||'').trim())l[k]=x[k]})}
     if((x.created||'')&&(!l.created||x.created<l.created))l.created=x.created;
     if(x.test&&!l.test)l.test=true;
-    ['kontakte','maschinen'].forEach(k=>{
+    ['kontakte','maschinen','dateien'].forEach(k=>{
       l[k]=l[k]||[];
       (x[k]||[]).forEach(it=>{
         const j=l[k].findIndex(y=>y.id===it.id);
@@ -1531,7 +1619,7 @@ function renderFD(){
   const isNew=fSelId==='new',f=isNew?{}:firmaById(fSelId);
   if(!isNew&&!f){fSelId=null;return renderFD()}
   const rs=isNew?[]:reportsOf(f);
-  const tabs=[['stamm','Stammdaten'],['kontakte','Kontakte',isNew?0:alive(f.kontakte).length],['maschinen','Maschinen',isNew?0:alive(f.maschinen).length],['ber','Serviceberichte',rs.length],['log','Log']];
+  const tabs=[['stamm','Stammdaten'],['kontakte','Kontakte',isNew?0:alive(f.kontakte).length],['maschinen','Maschinen',isNew?0:alive(f.maschinen).length],['ber','Serviceberichte',rs.length],['dateien','Dateien',isNew?0:fileCount(f,rs)],['log','Log']];
   let h=`<div class="card"><div class="row" style="margin-bottom:10px"><button class="btn sec sm onlyn" data-a="back">← Firmen</button><h2 style="margin:0;flex:1;text-transform:none;font-size:18px">${isNew?'Neue Firma':esc(firmaName(f))}</h2>${isNew?'':'<button class="btn sm" data-a="newrep">+ Neuer Bericht</button>'}</div>
   <div class="tabs">${tabs.map(t=>`<button data-a="tab" data-t="${t[0]}" class="${fTab===t[0]?'on':''}" ${isNew&&t[0]!=='stamm'?'disabled style="opacity:.4"':''}>${t[1]}${t[2]!==undefined?'<span class="cnt">'+t[2]+'</span>':''}</button>`).join('')}</div>`;
   if(fTab==='stamm'){
@@ -1543,13 +1631,15 @@ function renderFD(){
     h+=`<div class="row" style="margin-bottom:10px"><button class="btn sec sm" data-a="add">+ ${S.t}</button></div>`;
     if(fEdit&&fEdit.kind===fTab){
       const it=fEdit.id==='new'?{}:(f[fTab].find(x=>x.id===fEdit.id)||{});
-      h+=`<div class="card" style="background:#f7f9fc"><h2>${S.t} ${fEdit.id==='new'?'anlegen':'bearbeiten'}</h2><div class="grid">${fieldsHTML(S.def,it,'fi_')}</div>${fEdit.id==='new'?'':`<p class="hint" style="margin:8px 0 0">${esc(stampTxt(it))}</p>`}<div class="row" style="margin-top:10px"><button class="btn sm" data-a="isave">Speichern</button><button class="btn sec sm" data-a="icancel">Abbrechen</button>${fEdit.id==='new'?'':'<button class="btn del sm" data-a="idel">Löschen</button>'}</div></div>`;
+      h+=`<div class="card" style="background:#f7f9fc"><h2>${S.t} ${fEdit.id==='new'?'anlegen':'bearbeiten'}</h2><div class="grid">${fieldsHTML(S.def,it,'fi_')}</div>${fTab==='maschinen'?(fEdit.id==='new'?'<p class="hint" style="margin:10px 0 0">📎 Dateien und Bilder lassen sich anhängen, sobald die Maschine gespeichert ist.</p>':`<h2 style="margin-top:14px">📎 Dateien und Bilder zur Maschine</h2>${fileBar(fEdit.id)}<div data-gal="${fEdit.id}">${galHTML(f,fEdit.id)}</div>`):''}${fEdit.id==='new'?'':`<p class="hint" style="margin:8px 0 0">${esc(stampTxt(it))}</p>`}<div class="row" style="margin-top:10px"><button class="btn sm" data-a="isave">Speichern</button><button class="btn sec sm" data-a="icancel">Abbrechen</button>${fEdit.id==='new'?'':'<button class="btn del sm" data-a="idel">Löschen</button>'}</div></div>`;
     }
     if(fTab==='kontakte')
       h+=L.length?`<div class="scroll"><table class="tbl"><tr><th>Name</th><th>Funktion</th><th>Telefon</th><th>Mobil</th><th>E-Mail</th><th>Geändert</th></tr>${L.map(k=>`<tr class="clk" data-a="edit" data-i="${k.id}"><td>${esc(k.name)}</td><td>${esc(k.funktion)}</td><td>${esc(k.telefon)}</td><td>${esc(k.mobil)}</td><td>${esc(k.email)}</td><td><small>${k.updated?fmtDate(k.updated.slice(0,10)):''} ${esc(k.geaendertVon||'')}</small></td></tr>`).join('')}</table></div>`:'<div class="empty">Noch keine Kontakte.</div>';
     else
       h+=L.length?`<div class="scroll"><table class="tbl"><tr><th>Maschine</th><th>Serien-Nr.</th><th>Standort</th><th>Letzter Einsatz</th><th>Nächste Wartung</th><th>Geändert</th><th></th></tr>${L.map(m=>{const w=machWart(rs,m),dd=w.due?daysFrom(w.due):null;
         return `<tr class="clk" data-a="edit" data-i="${m.id}"><td>${esc(m.bezeichnung)}${m.hersteller||m.typ?'<br><small>'+esc([m.hersteller,m.typ].filter(Boolean).join(' '))+'</small>':''}</td><td>${esc(m.serial)}</td><td>${esc(m.standort)}</td><td>${w.last?fmtDate(w.last):''}</td><td class="${dd!==null&&dd<0?'late':dd!==null&&dd<=30?'soon':''}">${w.due?fmtDate(w.due):''}</td><td><small>${m.updated?fmtDate(m.updated.slice(0,10)):''} ${esc(m.geaendertVon||'')}</small></td><td class="r"><button class="btn sec sm o-only" data-a="masplan" data-i="${m.id}">Einplanen</button> <button class="btn sec sm" data-a="masrep" data-i="${m.id}">Bericht</button></td></tr>`}).join('')}</table></div>`:'<div class="empty">Noch keine Maschinen.</div>';
+  }else if(fTab==='dateien'){
+    h+=fileBar('')+`<div data-gal="*">${allFilesHTML(f,rs)}</div>`;
   }else if(fTab==='log'){
     h+=logHTML(logFor(f.id),200);
   }else{
@@ -1558,6 +1648,30 @@ function renderFD(){
   }
   box.innerHTML=h+'</div>';
 }
+$('fDetail').addEventListener('change',async e=>{
+  const inp=e.target.closest('[data-fin]');if(!inp)return;
+  const f=firmaById(fSelId);if(!f||!inp.files.length)return;
+  const files=[...inp.files];inp.value='';
+  const mid=($('fDetail').querySelector('[data-fzu]')||{}).value||inp.dataset.m||'';
+  let ok=0;
+  for(const fl of files){
+    try{
+      const isImg=/^image\//.test(fl.type);let data,mime=fl.type||'application/octet-stream';
+      if(isImg){try{data=await shrink(fl,1600,.75);mime='image/jpeg'}catch(_){data=null}}
+      if(!data){
+        const lim=mode==='datei'?25e6:2e6;
+        if(fl.size>lim){toast('„'+fl.name+'“ ist zu groß (max. '+Math.round(lim/1e6)+' MB'+(mode==='datei'?'':' im Browser – größere Dateien im Büro (EXE) ablegen')+')');continue}
+        data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(fl)});
+      }
+      const d={id:uid(),name:fl.name||('Bild-'+Date.now()+'.jpg'),mime,size:Math.round(data.length*0.75),m:mid,data,created:nowIso(),updated:nowIso(),erstelltVon:who(),geaendertVon:who()};
+      (f.dateien=f.dateien||[]).push(d);
+      try{f.updated=nowIso();stampSet(f);await persistFirmen()}catch(err){f.dateien.pop();toast('Speicher voll – „'+fl.name+'“ nicht gespeichert');continue}
+      const mm=mid&&(f.maschinen||[]).find(x=>x.id===mid);
+      logAdd('Firma',f.id,firmaName(f),'Datei angehängt',d.name+(mm?' (Maschine '+mm.bezeichnung+')':''));ok++;
+    }catch(err){toast('„'+fl.name+'“ nicht lesbar')}
+  }
+  if(ok){try{await persistLog()}catch(_){}toast(ok+' Datei'+(ok>1?'en':'')+' gespeichert ✓');refreshGal(f)}
+});
 $('fDetail').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='fWebQ'){e.preventDefault();$('fDetail').querySelector('[data-a=websearch]').click()}});
 $('fDetail').addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
@@ -1610,6 +1724,14 @@ $('fDetail').addEventListener('click',async e=>{
     f.deleted=true;stampSet(f);logAdd('Firma',f.id,firmaName(f),'gelöscht','');await save();fSelId=null;renderFirmen();toast('Firma gelöscht');return;
   }
   if(!f)return;
+  if(a==='fup'){const inp=$('fDetail').querySelector('[data-fin]');if(inp)inp.click();return}
+  if(a==='fview'){fileView(f,b.dataset.i,b.dataset.src);return}
+  if(a==='fdel'){
+    e.stopPropagation();const d=(f.dateien||[]).find(x=>x.id===b.dataset.i);if(!d)return;
+    if(!confirm('Datei „'+d.name+'“ wirklich löschen?'))return;
+    d.deleted=true;delete d.data;d.updated=nowIso();d.geaendertVon=who();f.updated=nowIso();stampSet(f);
+    logAdd('Firma',f.id,firmaName(f),'Datei gelöscht',d.name);await save();refreshGal(f);toast('Datei gelöscht');return;
+  }
   if(a==='newrep'){openForm(null,{firma:f});return}
   if(a==='masplan'){e.stopPropagation();if(!OFFICE)return toast('Die Plantafel gibt es nur im Büro-Modus');const m=f.maschinen.find(x=>x.id===b.dataset.i);planNew({firmaId:f.id,maschineId:m?m.id:'',kunde:firmaName(f),masch:m?m.bezeichnung:'',art:'Wartung',von:today()});return}
   if(a==='masrep'){e.stopPropagation();openForm(null,{firma:f,maschine:f.maschinen.find(m=>m.id===b.dataset.i)});return}
@@ -2556,9 +2678,17 @@ const HELP=[
 <li><b>Austausch:</b> Techniker und Büro tauschen Daten per Datei aus („Datenabgleich“, siehe unten) – ohne Cloud und ohne Konto.</li>
 <li><b>Arbeiten ohne Netz:</b> Alles funktioniert offline. Internet braucht nur die Firmensuche und die Umkreis-Ermittlung.</li>
 <li><b>Hilfe:</b> Der Knopf <b>?</b> oben öffnet die Hilfe an der Stelle, an der du gerade bist. Die kleinen <b>?</b> in den Karten öffnen das jeweilige Thema.</li></ul>`},
+{id:'dateien',t:'Dateien und Bilder (Firma, Maschine)',h:`<p>Zu jeder Firma und Maschine kannst du <b>Dokumente</b> (PDF, Word, Excel …) und <b>Bilder</b> ablegen, z. B. Angebote, Handbücher, Schaltpläne, Typenschilder.</p>
+<ul><li><b>Firma → Reiter „Dateien“:</b> <b>+ Datei / Bild</b>, vorher bei „Zuordnung“ wählen, ob die Datei zur Firma allgemein oder zu einer Maschine gehört. Auf dem Handy kannst du direkt ein Foto aufnehmen.</li>
+<li><b>Maschine bearbeiten:</b> Dort gibt es unten den Block „Dateien und Bilder zur Maschine“.</li>
+<li><b>Im Bericht:</b> Die Karte „Dateien / Dokumente“ hängt Dateien direkt an den Bericht an. Sie erscheinen ebenfalls gesammelt bei der Firma.</li>
+<li><b>Alles gesammelt:</b> Der Reiter „Dateien“ der Firma zeigt <b>alles an einem Ort</b>: Dateien der Firma, Dateien je Maschine und <b>alle Fotos und Dateien aus den Serviceberichten</b> der Firma (mit Knopf „Bericht öffnen“).</li>
+<li>Antippen öffnet die Datei (Bild groß, PDF in der Vorschau). <b>Öffnen</b> und <b>Herunterladen</b> stehen oben. Das × löscht eine Datei (wird im Log vermerkt).</li>
+<li><b>Größe:</b> Bilder werden automatisch verkleinert. Im Browser/Handy sind Dokumente bis 2 MB möglich, in der Büro-EXE bis 25 MB.</li>
+<li><b>Datenabgleich:</b> Dateien werden mit der Firma übertragen. Viele große Dateien machen die Sync-Datei groß – größere Dokumente besser nur im Büro ablegen.</li></ul>`},
 {id:'firmen',t:'Firmen',h:`<p>Der Reiter <b>Firmen</b> ist die Startseite: links die Firmenliste mit Suche, rechts die Details der gewählten Firma.</p>
 <ul><li><b>+ Firma</b> legt eine neue Firma an. Dabei kannst du <b>„Firma im Internet suchen“</b> nutzen: Treffer wählen und Name, Anschrift, Telefon, Web und Koordinaten werden übernommen. USt-IdNr., Steuernummer und Handelsregister trägst du selbst ein. <i>Hinweis: Dafür wird der Suchbegriff an OpenStreetMap gesendet.</i></li>
-<li>Reiter in der Firma: <b>Stammdaten</b> (Firmierung, Anschrift, Steuernummern, Rechnungs-E-Mail, Zahlungsbedingung), <b>Kontakte</b>, <b>Maschinen</b>, <b>Serviceberichte</b>, <b>Log</b>.</li>
+<li>Reiter in der Firma: <b>Stammdaten</b> (Firmierung, Anschrift, Steuernummern, Rechnungs-E-Mail, Zahlungsbedingung), <b>Kontakte</b>, <b>Maschinen</b>, <b>Serviceberichte</b>, <b>Dateien</b>, <b>Log</b>.</li>
 <li><b>Maschinen:</b> Bezeichnung, Hersteller, Typ, Seriennummer, Standort, <b>Wartungsintervall</b> und „Erste Wartung fällig am“. Die nächste Wartung wird daraus automatisch berechnet. Der Knopf <i>Bericht</i> startet einen Bericht für diese Maschine, <i>Einplanen</i> (Büro) einen Einsatz.</li>
 <li><b>Filter</b> (aufklappbar): <b>PLZ</b> (Anfang, mehrere mit Komma), <b>Maschine/Typ/Hersteller</b> und <b>Umkreis</b> um eine PLZ oder einen Ort in km. Für den Umkreis ermittelt <i>„Koordinaten aller Firmen ermitteln“</i> einmalig die Position jeder Firma (Internet nötig).</li>
 <li><b>Firmen aus Berichten anlegen</b> erzeugt aus vorhandenen Berichten Firmen, Kontakte und Maschinen – praktisch nach dem ersten Import.</li>
@@ -2662,7 +2792,7 @@ const HELP=[
 <li>Die Internetseite für die Techniker (GitHub) darf nur die leere App enthalten, <b>keine Kundendaten</b>.</li></ul>`}
 ];
 const HCTX={firmen:'firmen',list:'berichte',form:'bericht',set:'einstellungen',office:'kennzahlen',plan:'plantafel',cal:'kalender'};
-const HMAP={'Datenabgleich':'abgleich','Firmen aus Berichten':'firmen','Abrechnung der markierten Berichte':'abrechnung','Daten':'daten','Kunde':'b-kunde','Anlage / Gerät':'b-kunde','Zeiten':'b-zeiten','Tätigkeit':'b-taetigkeit','Interne Notiz':'b-intern','Checkliste':'b-check','Material':'b-material','Fotos':'b-fotos','Unterschrift Kunde':'b-sign','PDF-Kopie an Kunden':'b-pdf','Änderungsprotokoll':'log','Mein Plan':'kalender','Plantafel':'plantafel','Fällige Wartungen':'wartung','Nicht zugeordnet':'nn','Kennzahlen':'kennzahlen','Auslastung der Techniker':'auslastung','Techniker verwalten':'techniker','Artikelstamm (Material)':'artikel','Checklisten-Vorlagen':'checkvorlagen','Offene Berichte':'offene','Wartungstermine':'wartung','Auswertung':'auswertung','Datensicherung':'sicherung','Standard-Techniker':'einstellungen','Erinnerungen':'erinnerung','Modus dieses Geräts':'modus','Preise (netto)':'preise','Artikelnummern für Sage':'preise','Dieses Gerät':'einstellungen','Rechnungskopf':'preise'};
+const HMAP={'Datenabgleich':'abgleich','Firmen aus Berichten':'firmen','Abrechnung der markierten Berichte':'abrechnung','Daten':'daten','Kunde':'b-kunde','Anlage / Gerät':'b-kunde','Zeiten':'b-zeiten','Tätigkeit':'b-taetigkeit','Interne Notiz':'b-intern','Checkliste':'b-check','Material':'b-material','Fotos':'b-fotos','Dateien / Dokumente':'dateien','Unterschrift Kunde':'b-sign','PDF-Kopie an Kunden':'b-pdf','Änderungsprotokoll':'log','Mein Plan':'kalender','Plantafel':'plantafel','Fällige Wartungen':'wartung','Nicht zugeordnet':'nn','Kennzahlen':'kennzahlen','Auslastung der Techniker':'auslastung','Techniker verwalten':'techniker','Artikelstamm (Material)':'artikel','Checklisten-Vorlagen':'checkvorlagen','Offene Berichte':'offene','Wartungstermine':'wartung','Auswertung':'auswertung','Datensicherung':'sicherung','Standard-Techniker':'einstellungen','Erinnerungen':'erinnerung','Modus dieses Geräts':'modus','Preise (netto)':'preise','Artikelnummern für Sage':'preise','Dieses Gerät':'einstellungen','Rechnungskopf':'preise'};
 function helpVisible(x){return !x.o||(x.o==='o'?OFFICE:!OFFICE)}
 function renderHelp(q){
   q=(q||'').toLowerCase().trim();
