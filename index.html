@@ -303,6 +303,11 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
 
 <!-- EINSTELLUNGEN -->
 <section id="vSet" class="hide">
+  <div class="card">
+    <h2>Modus dieses Geräts</h2>
+    <div class="row"><select id="s_role" style="max-width:260px"><option value="tech">Techniker</option><option value="office">Büro (Passwort)</option></select><button class="btn sm" id="bRole">Umstellen</button></div>
+    <p class="hint" id="roleInfo" style="margin:8px 0 0"></p>
+  </div>
   <div class="card o-only">
     <h2>Preise (netto)</h2>
     <div class="grid">
@@ -346,8 +351,31 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
 const LOGO=document.querySelector("header .logo").src;
 const BUILD='tech';
 /* Büro-Funktionen nur in der EXE-Version und nur am PC selbst (localhost). Zugriff übers Netz oder GitHub = Techniker-Ansicht. */
-const OFFICE=BUILD==='office'&&(['localhost','127.0.0.1','[::1]'].includes(location.hostname)||/[?&]buero\b/.test(location.search));
+const LOCAL=['localhost','127.0.0.1','[::1]'].includes(location.hostname);
+const getRole=()=>{try{const r=localStorage.getItem('sb_role');if(r==='office'||r==='tech')return r}catch(e){}return LOCAL?'office':'tech'};
+let OFFICE=getRole()==='office';
 document.body.classList.add(OFFICE?'office':'tech');
+function sha256(str){
+  const b=new TextEncoder().encode(str),K=[],H=[];let p=2,n=0;
+  const isP=x=>{for(let i=2;i*i<=x;i++)if(x%i===0)return false;return true};
+  const fr=x=>((x-Math.floor(x))*4294967296)|0;
+  while(n<64){if(isP(p)){if(n<8)H[n]=fr(Math.pow(p,.5));K[n]=fr(Math.pow(p,1/3));n++}p++}
+  const l=b.length,w=new Uint8Array(((l+9+63)>>6)<<6);w.set(b);w[l]=128;
+  new DataView(w.buffer).setUint32(w.length-4,l*8);new DataView(w.buffer).setUint32(w.length-8,Math.floor(l/536870912));
+  const rr=(x,c)=>(x>>>c)|(x<<(32-c));
+  for(let o=0;o<w.length;o+=64){
+    const W=[],dv=new DataView(w.buffer,o,64);for(let i=0;i<16;i++)W[i]=dv.getInt32(i*4);
+    for(let i=16;i<64;i++){const a=W[i-15],c=W[i-2];W[i]=(W[i-16]+(rr(a,7)^rr(a,18)^(a>>>3))+W[i-7]+(rr(c,17)^rr(c,19)^(c>>>10)))|0}
+    let[a,c,d,e,f,g,h,j]=H;
+    for(let i=0;i<64;i++){
+      const t1=(j+(rr(f,6)^rr(f,11)^rr(f,25))+((f&g)^(~f&h))+K[i]+W[i])|0,t2=((rr(a,2)^rr(a,13)^rr(a,22))+((a&c)^(a&d)^(c&d)))|0;
+      j=h;h=g;g=f;f=(e+t1)|0;e=d;d=c;c=a;a=(t1+t2)|0;
+    }
+    H[0]=(H[0]+a)|0;H[1]=(H[1]+c)|0;H[2]=(H[2]+d)|0;H[3]=(H[3]+e)|0;H[4]=(H[4]+f)|0;H[5]=(H[5]+g)|0;H[6]=(H[6]+h)|0;H[7]=(H[7]+j)|0;
+  }
+  return H.map(x=>(x>>>0).toString(16).padStart(8,'0')).join('');
+}
+const PW_HASH='2ddc20c23906526e4be06d6ac6040b1711d8e93239098ecbce531b5f1cc91b47';
 const KEY='serviceberichte_v1', $=id=>document.getElementById(id);
 const DEF={std:0,km:0,ust:19,rund:0,aArb:'ARBEIT',aKm:'ANFAHRT',aFz:'FAHRZEIT',fz:'',kuerzel:'',aMat:'MATERIAL',firma:'Bühler Maschinen Service & Handel GmbH\nGutenbergstraße 18\n72175 Dornhan\nTel. +49 (0)7455 9146148\nservice@buehler-maschinen.de',zahl:'Zahlbar innerhalb von 14 Tagen ohne Abzug.'};
 const normSet=()=>{if(!String(settings.firma||'').trim())settings.firma=DEF.firma};
@@ -632,7 +660,7 @@ function shrink(file,max,q){
 
 /* ---------- Einstellungen ---------- */
 const SET_MAP={std:'s_std',km:'s_km',ust:'s_ust',rund:'s_rund',aArb:'s_aArb',aKm:'s_aKm',fz:'s_fz',aFz:'s_aFz',kuerzel:'s_kuerzel',aMat:'s_aMat',firma:'s_firma',zahl:'s_zahl'};
-$('bSet').onclick=()=>{Object.entries(SET_MAP).forEach(([k,id])=>$(id).value=settings[k]??'');show('set')};
+$('bSet').onclick=()=>{roleInfo();Object.entries(SET_MAP).forEach(([k,id])=>$(id).value=settings[k]??'');show('set')};
 $('bSetSave').onclick=async()=>{
   Object.entries(SET_MAP).forEach(([k,id])=>settings[k]=$(id).value);
   try{await persistSettings();toast('Einstellungen gespeichert ✓');renderList();show('list')}
@@ -1014,6 +1042,20 @@ $('bACsv').onclick=()=>{
   csvDownload(`auswertung_${today()}.csv`,['Gruppe','Berichte','Tage','Arbeit_Std','Fahrzeit_Std','km','Material_netto','Umsatz_netto'],ausRows);
 };
 $('bOffice').onclick=()=>{renderOffice();show('office')};
+function roleInfo(){$('s_role').value=OFFICE?'office':'tech';$('roleInfo').textContent=OFFICE?'Dieses Gerät ist im Büro-Modus (Abrechnung, Preise, Auswertung, Wartungstermine).':'Dieses Gerät ist im Techniker-Modus (Berichte schreiben, Firmen pflegen, ans Büro senden).'}
+$('bRole').onclick=()=>{
+  const want=$('s_role').value;
+  if(want===(OFFICE?'office':'tech'))return toast('Dieser Modus ist bereits aktiv');
+  if(want==='office'){
+    const pw=prompt('Passwort für den Büro-Modus:');
+    if(pw===null)return roleInfo();
+    if(sha256('sb1|'+pw)!==PW_HASH){roleInfo();return alert('Falsches Passwort.')}
+  }
+  try{localStorage.setItem('sb_role',want)}catch(e){}
+  OFFICE=want==='office';document.body.classList.toggle('office',OFFICE);document.body.classList.toggle('tech',!OFFICE);
+  if(!OFFICE&&!$('vOffice').classList.contains('hide'))show('firmen');
+  roleInfo();renderList();renderFirmen();toast(OFFICE?'Büro-Modus aktiv':'Techniker-Modus aktiv');
+};
 
 async function renderBackupInfo(){
   let t='',warn=false;
