@@ -233,6 +233,11 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
       <div class="lblrow"><label>Hinweise / Empfehlungen</label><button type="button" class="mic" data-for="notizen" title="Spracheingabe">🎤</button></div><textarea id="notizen" style="min-height:60px"></textarea>
     </div>
 
+    <div class="card" style="background:#fff9e6;border-color:#e6cf8a">
+      <h2>Interne Notiz</h2>
+      <div class="lblrow"><label>Nur für Techniker und Büro – steht nicht auf Servicebericht oder Rechnung</label><button type="button" class="mic" data-for="intern" title="Spracheingabe">🎤</button></div><textarea id="intern" style="min-height:70px"></textarea>
+    </div>
+
     <div class="card">
       <h2>Material</h2>
       <div id="mats"></div>
@@ -452,7 +457,7 @@ function updSel(){
 }
 function renderList(){
   const q=$('q').value.toLowerCase().trim(), st=$('fStatus').value, ab=$('fAbr').value;
-  visible=reports.filter(r=>(!st||r.status===st)&&(!ab||(ab==='ja'?r.abgerechnet:!r.abgerechnet))&&(!q||JSON.stringify([r.nr,r.kunde,r.kundennr,r.techniker,r.anlage,r.serial,r.auftrag,r.adresse,r.fehler,r.arbeiten]).toLowerCase().includes(q)))
+  visible=reports.filter(r=>(!st||r.status===st)&&(!ab||(ab==='ja'?r.abgerechnet:!r.abgerechnet))&&(!q||JSON.stringify([r.nr,r.kunde,r.kundennr,r.techniker,r.anlage,r.serial,r.auftrag,r.adresse,r.fehler,r.arbeiten,r.intern]).toLowerCase().includes(q)))
     .sort((a,b)=>(b.datum||'').localeCompare(a.datum||'')||(b.nr||'').localeCompare(a.nr||''));
   $('list').innerHTML=visible.length?visible.map(r=>`<div class="item" data-id="${r.id}">
     <input type="checkbox" class="chk sel" data-id="${r.id}" ${sel.has(r.id)?'checked':''}>
@@ -479,7 +484,7 @@ function nextNr(){
   reports.forEach(r=>{if((r.nr||'').startsWith(pre)){const n=parseInt(r.nr.slice(pre.length),10);if(n>max)max=n}});
   return pre+String(max+1).padStart(4,'0');
 }
-const F=['nr','datum','techniker','auftrag','art','status','kunde','kundennr','ansprechpartner','adresse','telefon','anlage','serial','naechsteWartung','fehler','arbeiten','notizen'];
+const F=['nr','datum','techniker','auftrag','art','status','kunde','kundennr','ansprechpartner','adresse','telefon','anlage','serial','naechsteWartung','fehler','arbeiten','notizen','intern'];
 
 function addMat(b='',m='',p=''){
   const d=document.createElement('div');d.className='mat';
@@ -606,6 +611,8 @@ function collect(){
   o.unterschrift=sigDirty?cv.toDataURL('image/png'):'';
   o.sigName=$('sigName').value.trim();
   o.updated=new Date().toISOString();
+  if(!cur)o.erstelltVon=kz();
+  o.geaendertVon=kz();
   return o;
 }
 async function saveCur(){
@@ -681,7 +688,7 @@ function zeitenTable(r){
 function reportBody(r){
   const mat=(r.material||[]).map(x=>`<tr><td>${esc(x.b)}</td><td style="width:90px">${esc(x.m)}</td></tr>`).join('')||'<tr><td colspan="2">–</td></tr>';
   const kv=(k,v)=>`<tr><th>${k}</th><td>${esc(v)||'&nbsp;'}</td></tr>`;
-  return `<img class="plogo" src="${LOGO}"><h1>Servicebericht ${esc(r.nr)}</h1><div>${periodTxt(r)} · ${esc(r.art)} · Status: ${esc(r.status)}</div><div class="meta">Erstellt: ${fmtDT(r.created)||'–'} · Zuletzt geändert: ${fmtDT(r.updated)||'–'}</div>
+  return `<img class="plogo" src="${LOGO}"><h1>Servicebericht ${esc(r.nr)}</h1><div>${periodTxt(r)} · ${esc(r.art)} · Status: ${esc(r.status)}</div><div class="meta">${metaTxt(r)}</div>
   <h2>Auftrag</h2><table>${kv('Techniker',r.techniker)}${kv('Auftragsnummer',r.auftrag)}${kv('Kunde',r.kunde)}${kv('Kundennummer',r.kundennr)}${kv('Ansprechpartner',r.ansprechpartner)}${kv('Adresse',r.adresse)}${kv('Telefon',r.telefon)}${kv('Anlage / Gerät',r.anlage)}${kv('Seriennummer',r.serial)}${kv('Nächste Wartung',fmtDate(r.naechsteWartung))}${r.standort?kv('Standort (GPS)',`${r.standort.lat.toFixed(5)}, ${r.standort.lon.toFixed(5)} · erfasst ${fmtDT(r.standort.ts)}`):''}</table>
   <h2>Zeiten</h2>${zeitenTable(r)}
   <h2>Fehlerbeschreibung</h2><div class="box">${esc(r.fehler)}</div>
@@ -813,11 +820,11 @@ $('bUnmark').onclick=()=>markSel(false);
 function val(r,k){
   if(k[0]!=='_')return r[k];
   const T=getTage(r),ds=period(r),s=f=>T.reduce((a,t)=>a+f(t),0);
-  return ({_von:fmtDate(ds[0]),_bis:fmtDate(ds[ds.length-1]),_tage:T.length,_an:s(t=>span(t.anBeginn,t.anEnde)),_arb:s(workMinT),_rue:s(t=>span(t.rueBeginn,t.rueEnde)),_km:s(t=>num(t.km)),_cr:fmtDT(r.created),_up:fmtDT(r.updated),_geo:r.standort?r.standort.lat+','+r.standort.lon:''})[k];
+  return ({_von:fmtDate(ds[0]),_bis:fmtDate(ds[ds.length-1]),_tage:T.length,_an:s(t=>span(t.anBeginn,t.anEnde)),_arb:s(workMinT),_rue:s(t=>span(t.rueBeginn,t.rueEnde)),_km:s(t=>num(t.km)),_cr:fmtDT(r.created),_crk:byCreated(r),_upk:r.geaendertVon||'',_up:fmtDT(r.updated),_geo:r.standort?r.standort.lat+','+r.standort.lon:''})[k];
 }
 $('bCsv').onclick=()=>{
   if(!reports.length)return toast('Keine Berichte');
-  const cols=[['nr','Nummer'],['datum','Datum'],['techniker','Techniker'],['auftrag','Auftrag'],['art','Art'],['status','Status'],['kunde','Kunde'],['kundennr','Kundennr'],['ansprechpartner','Ansprechpartner'],['adresse','Adresse'],['telefon','Telefon'],['anlage','Anlage'],['serial','Seriennr'],['_von','Datum_von'],['_bis','Datum_bis'],['_tage','Tage'],['_an','Anfahrt_Min'],['_arb','Arbeitszeit_Min'],['_rue','Rueckfahrt_Min'],['_km','Fahrstrecke_km'],['fehler','Fehler'],['arbeiten','Arbeiten'],['notizen','Hinweise'],['naechsteWartung','Naechste_Wartung'],['_cr','Erstellt'],['_up','Geaendert'],['_geo','Standort'],['abgerechnetAm','Abgerechnet_am']];
+  const cols=[['nr','Nummer'],['datum','Datum'],['techniker','Techniker'],['auftrag','Auftrag'],['art','Art'],['status','Status'],['kunde','Kunde'],['kundennr','Kundennr'],['ansprechpartner','Ansprechpartner'],['adresse','Adresse'],['telefon','Telefon'],['anlage','Anlage'],['serial','Seriennr'],['_von','Datum_von'],['_bis','Datum_bis'],['_tage','Tage'],['_an','Anfahrt_Min'],['_arb','Arbeitszeit_Min'],['_rue','Rueckfahrt_Min'],['_km','Fahrstrecke_km'],['fehler','Fehler'],['arbeiten','Arbeiten'],['notizen','Hinweise'],['naechsteWartung','Naechste_Wartung'],['intern','Interne_Notiz'],['_cr','Erstellt'],['_crk','Erstellt_von'],['_up','Geaendert'],['_upk','Geaendert_von'],['_geo','Standort'],['abgerechnetAm','Abgerechnet_am']];
   const lines=[cols.map(x=>cell(x[1])).concat(cell('Material')).join(';')];
   reports.slice().sort((a,b)=>(a.datum||'').localeCompare(b.datum||'')).forEach(r=>
     lines.push(cols.map(x=>cell(val(r,x[0]))).concat(cell((r.material||[]).map(m=>m.m+' x '+m.b).join(' | '))).join(';')));
@@ -902,7 +909,11 @@ const fmtDT=iso=>{
   if(!iso)return '';if(iso.length<=10)return fmtDate(iso);
   const d=new Date(iso);return isNaN(d)?'':d.toLocaleString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
 };
-function updMeta(r){$('meta').textContent=r?`Erstellt: ${fmtDT(r.created)||'–'} · Zuletzt geändert: ${fmtDT(r.updated)||'–'}`:'Neuer Bericht – Erstelldatum wird beim ersten Speichern festgehalten.'}
+const kz=()=>String(settings.kuerzel||'').trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+const byCreated=r=>r.erstelltVon||((/^SB-([A-Z0-9]+)-\d{4}-\d+$/.exec(r.nr||'')||[])[1])||'';
+const byTxt=k=>k?' von '+k:'';
+const metaTxt=r=>`Erstellt${byTxt(byCreated(r))}: ${fmtDT(r.created)||'–'} · Zuletzt geändert${byTxt(r.geaendertVon)}: ${fmtDT(r.updated)||'–'}`;
+function updMeta(r){$('meta').textContent=r?metaTxt(r):'Neuer Bericht – Erstelldatum wird beim ersten Speichern festgehalten.'}
 
 /* ---------- Spracheingabe ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
