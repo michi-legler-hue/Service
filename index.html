@@ -57,6 +57,15 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
 .empty{text-align:center;color:var(--mut);padding:30px 10px}
 .stick{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 10px;display:flex;gap:8px;flex-wrap:wrap}
 .hide{display:none!important}
+.pbrow{display:flex;border-bottom:1px solid var(--line)}.pbhead{background:#eef3f8;position:sticky;top:0}
+.pbl{width:170px;flex:none;padding:6px 8px;border-right:1px solid var(--line);background:#fff}.pbl small{display:block;color:var(--mut);font-size:11px}
+.pbtrack{position:relative;flex:1;min-width:0;display:flex}.pbcells{display:block;cursor:cell}
+.pbh{flex:1;text-align:center;font-size:11px;padding:4px 0;border-left:1px solid #dfe6ed;color:var(--mut)}.pbh.wk,.pbday.wk{background:#f1f3f5}.pbh.td,.pbday.td{background:#dcedf9}
+.pbday{position:absolute;top:0;bottom:0;border-left:1px solid #eef1f4}.pbday.ab{background:repeating-linear-gradient(45deg,#f4f4f4,#f4f4f4 5px,#e8e8e8 5px,#e8e8e8 10px)}
+.pbar{position:absolute;height:24px;border-radius:6px;font-size:12px;line-height:18px;padding:3px 7px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:pointer;color:#fff;background:var(--pri);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.pbar.done{background:#8795a3}.pbar.abw{background:repeating-linear-gradient(45deg,#d7dde3,#d7dde3 6px,#c5cdd5 6px,#c5cdd5 12px);color:#445;box-shadow:none;cursor:default}
+.pbar.ist{background:#e6f4ea;color:#1b5e20;border:1px solid var(--ok);box-shadow:none;height:22px;line-height:16px;font-size:11px}.pbar.ist.Offen{background:#fff4e0;color:#8a5200;border-color:var(--warn)}.pbar.ist.Folgeeinsatz{background:#fde8e6;color:#8f1c14;border-color:var(--bad)}
+.pbar.warn{outline:2px solid var(--bad)}
 .card>h2.fold{cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center}
 .card>h2.fold::after{content:'▾';font-size:16px}.card.closed>h2.fold::after{content:'▸'}
 .card.closed>*:not(h2){display:none!important}.card.closed>h2{margin-bottom:0}
@@ -98,6 +107,7 @@ details.card[open]>summary{margin-bottom:10px}
   <h1>Servicebericht</h1>
   <button id="bFirm" class="on">Firmen</button>
   <button id="bList">Berichte</button>
+  <button id="bPlan" class="o-only">Plantafel</button>
   <button id="bNew">+ Neu</button>
   <button id="bOffice" class="o-only">Büro</button>
   <button id="bSet" title="Einstellungen">⚙</button>
@@ -285,6 +295,45 @@ details.card[open]>summary{margin-bottom:10px}
       <button class="btn del" type="button" id="bDel">Löschen</button>
     </div>
   </form>
+</section>
+
+<!-- PLANTAFEL -->
+<section id="vPlan" class="hide o-only">
+  <div class="card">
+    <h2>Plantafel</h2>
+    <div class="row" style="margin-bottom:10px">
+      <button class="btn sec sm" id="pPrev">‹</button><button class="btn sec sm" id="pToday">Heute</button><button class="btn sec sm" id="pNext">›</button>
+      <b id="pRange" style="min-width:180px;text-align:center"></b>
+      <select id="pSpan" style="width:auto"><option value="7">1 Woche</option><option value="14" selected>2 Wochen</option><option value="28">4 Wochen</option></select>
+      <label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" id="pIst" class="chk" checked> Berichte (Ist) anzeigen</label>
+      <button class="btn sm" id="pNew" style="margin-left:auto">+ Einsatz planen</button>
+    </div>
+    <div class="scroll" id="pBoard" style="border:1px solid var(--line);border-radius:8px"></div>
+    <p class="hint" style="margin:8px 0 0"><span style="color:var(--pri);font-weight:700">Blau</span> = geplanter Einsatz · <span style="color:#8795a3;font-weight:700">grau</span> = erledigt · schraffiert = Abwesenheit · grün/orange/rot umrandet = vorhandene Berichte (Ist) · roter Rahmen = Konflikt. Leere Fläche anklicken = neuen Einsatz anlegen, Balken anklicken = bearbeiten.</p>
+  </div>
+  <div class="card hide" id="planDlg" style="border-color:var(--pri);border-width:2px">
+    <h2 id="pdTitle">Einsatz planen</h2>
+    <div class="grid">
+      <div><label>Techniker</label><select id="pdTech"></select></div>
+      <div><label>Art</label><select id="pdArt"><option>Wartung</option><option>Reparatur</option><option>Störung</option><option>Installation</option><option>Inspektion</option><option>Sonstiges</option></select></div>
+      <div><label>von</label><input id="pdVon" type="date"></div>
+      <div><label>bis</label><input id="pdBis" type="date"></div>
+      <div><label>geplante Std. pro Tag</label><input id="pdH" type="number" min="0" step="0.5"></div>
+      <div><label>Firma (aus Firmenstamm)</label><select id="pdFirma"></select></div>
+      <div><label>Maschine (aus Firmenstamm)</label><select id="pdMach"></select></div>
+      <div><label>oder Kunde (Freitext)</label><input id="pdKunde"></div>
+      <div><label>oder Maschine (Freitext)</label><input id="pdMasch"></div>
+      <div class="wide"><label>Notiz</label><input id="pdNotiz"></div>
+    </div>
+    <p class="late" id="pdWarn" style="margin:8px 0 0"></p>
+    <div class="row" style="margin-top:10px"><button class="btn sm" id="pdSave">Speichern</button><button class="btn sec sm" id="pdCancel">Abbrechen</button><button class="btn sec sm" id="pdRep">Bericht dazu anlegen</button><button class="btn del sm" id="pdDel">Löschen</button>
+      <label style="display:flex;gap:6px;align-items:center;margin:0 0 0 8px;color:var(--ink)"><input type="checkbox" id="pdDone" class="chk"> erledigt</label></div>
+  </div>
+  <div class="card">
+    <h2>Fällige Wartungen ohne Termin (nächste 90 Tage)</h2>
+    <div class="scroll" id="pWart"></div>
+    <p class="hint">Aus den Wartungsterminen der Berichte, verknüpft mit Firmen und Maschinen. „Einplanen“ übernimmt Firma, Maschine und Fälligkeit in den Einsatz.</p>
+  </div>
 </section>
 
 <!-- BÜRO -->
@@ -475,6 +524,8 @@ function show(v){
   $('vForm').classList.toggle('hide',v!=='form');
   $('vSet').classList.toggle('hide',v!=='set');
   $('vOffice').classList.toggle('hide',v!=='office');
+  $('vPlan').classList.toggle('hide',v!=='plan');
+  $('bPlan').classList.toggle('on',v==='plan');
   $('bList').classList.toggle('on',v==='list');
   $('bNew').classList.toggle('on',v==='form');
   $('bSet').classList.toggle('on',v==='set');
@@ -627,6 +678,10 @@ function openForm(r,preset){
   const fo=r?(firmaById(r.firmaId)||firmaOf(r)):null;
   fillFirmSelects(fo?fo.id:'');
   if(preset&&preset.firma){$('fFirma').value=preset.firma.id;applyFirma(preset.firma);if(preset.maschine){$('fMas').value=preset.maschine.id;applyMas()}}
+  if(preset&&!preset.firma){if(preset.kunde)$('kunde').value=preset.kunde;if(preset.masch)$('anlage').value=preset.masch}
+  if(preset&&preset.tech)$('techniker').value=preset.tech;
+  if(preset&&preset.art)$('art').value=preset.art;
+  if(preset&&preset.datum){$('datum').value=preset.datum;const d=$('tage').querySelector('.d-datum');if(d)d.value=preset.datum}
   $('bDel').classList.toggle('hide',!r);
   show('form');
   sigDirty=false;sizeCanvas(false);
@@ -676,8 +731,9 @@ $('bDel').onclick=async()=>{
 $('bMat').onclick=()=>addMat();
 $('bNew').onclick=()=>openForm(null);
 $('bList').onclick=()=>{renderList();show('list')};
+$('pNew').onclick=()=>planEdit(null,{von:today()});
 $('bFirm').onclick=()=>{if(innerWidth<=700){fSelId=null;fEdit=null}renderFirmen();show('firmen')};
-function goBack(){const v=back||'firmen';renderList();renderFirmen();if(v==='office'&&OFFICE)renderOffice();show(v==='office'&&!OFFICE?'firmen':v)}
+function goBack(){const v=back||'firmen';renderList();renderFirmen();if(v==='office'&&OFFICE)renderOffice();if(v==='plan'&&OFFICE)renderPlan();show((v==='office'||v==='plan')&&!OFFICE?'firmen':v)}
 
 /* Fotos verkleinern */
 $('fFoto').onchange=async e=>{
@@ -1099,7 +1155,7 @@ $('bRole').onclick=()=>{
   }
   try{localStorage.setItem('sb_role',want)}catch(e){}
   OFFICE=want==='office';document.body.classList.toggle('office',OFFICE);document.body.classList.toggle('tech',!OFFICE);
-  if(!OFFICE&&!$('vOffice').classList.contains('hide'))show('firmen');
+  if(!OFFICE&&(!$('vOffice').classList.contains('hide')||!$('vPlan').classList.contains('hide')))show('firmen');
   roleInfo();renderList();renderFirmen();toast(OFFICE?'Büro-Modus aktiv':'Techniker-Modus aktiv');
 };
 
@@ -1126,6 +1182,12 @@ const SUB={
   kontakte:{t:'Kontakt',def:[['name','Name *'],['funktion','Funktion / Abteilung'],['telefon','Telefon'],['mobil','Mobil'],['email','E-Mail'],['notiz','Notiz','t']]},
   maschinen:{t:'Maschine',def:[['bezeichnung','Bezeichnung *'],['hersteller','Hersteller'],['typ','Typ / Modell'],['serial','Seriennummer'],['baujahr','Baujahr'],['standort','Standort / Halle'],['notiz','Notiz','t']]}
 };
+let webRes=[],pendingGeo=null;
+function osmToFirma(x){
+  const a=x.address||{},e=x.extratags||{},n=x.namedetails||{},city=a.city||a.town||a.village||a.municipality||a.hamlet||'';
+  return{name:x.name||n.name||'',strasse:[a.road||a.pedestrian||'',a.house_number||''].filter(Boolean).join(' '),plz:a.postcode||'',ort:city,land:a.country||'',
+    telefon:e.phone||e['contact:phone']||'',email:e.email||e['contact:email']||'',web:e.website||e['contact:website']||'',lat:+x.lat,lon:+x.lon};
+}
 const FK=[...FD.map(d=>d[0]),'lat','lon'];
 const alive=a=>(a||[]).filter(x=>!x.deleted);
 const nowIso=()=>new Date().toISOString();
@@ -1260,7 +1322,7 @@ $('fGeoAll').onclick=async()=>{
 };
 $('fFiltClr').onclick=()=>{$('fPlz').value=$('fMasch').value=$('fCtr').value='';fCenter=null;$('fGeoInfo').textContent='';renderFirmen()};
 $('fList').onclick=e=>{const it=e.target.closest('.fitem');if(!it)return;fSelId=it.dataset.id;fTab='stamm';fEdit=null;renderFirmen();window.scrollTo(0,0)};
-$('fNew').onclick=()=>{fSelId='new';fTab='stamm';fEdit=null;renderFirmen();window.scrollTo(0,0)};
+$('fNew').onclick=()=>{pendingGeo=null;webRes=[];fSelId='new';fTab='stamm';fEdit=null;renderFirmen();window.scrollTo(0,0)};
 
 /* Detail rechts */
 const fieldsHTML=(defs,o,pre)=>defs.map(d=>`<div class="${d[2]==='t'?'wide':''}"><label>${d[1]}</label>${d[2]==='t'?`<textarea id="${pre}${d[0]}" style="min-height:64px">${esc(o[d[0]]||'')}</textarea>`:`<input id="${pre}${d[0]}" value="${esc(o[d[0]]||'')}">`}</div>`).join('');
@@ -1282,6 +1344,7 @@ function renderFD(){
   let h=`<div class="card"><div class="row" style="margin-bottom:10px"><button class="btn sec sm onlyn" data-a="back">← Firmen</button><h2 style="margin:0;flex:1;text-transform:none;font-size:18px">${isNew?'Neue Firma':esc(firmaName(f))}</h2>${isNew?'':'<button class="btn sm" data-a="newrep">+ Neuer Bericht</button>'}</div>
   <div class="tabs">${tabs.map(t=>`<button data-a="tab" data-t="${t[0]}" class="${fTab===t[0]?'on':''}" ${isNew&&t[0]!=='stamm'?'disabled style="opacity:.4"':''}>${t[1]}${t[2]!==undefined?'<span class="cnt">'+t[2]+'</span>':''}</button>`).join('')}</div>`;
   if(fTab==='stamm'){
+    if(isNew)h+=`<div class="card" style="background:#f7f9fc"><h2>Firma im Internet suchen</h2><div class="row"><input id="fWebQ" placeholder="Firmenname und Ort, z. B. Mustermann GmbH Dornhan" style="flex:1;min-width:200px"><button class="btn sm" data-a="websearch">Suchen</button></div><div id="fWebRes" style="margin-top:8px"></div><p class="hint" style="margin:8px 0 0">Quelle: OpenStreetMap (Firmenname und Adresse an den Kartendienst übertragen). Übernommen werden Name, Anschrift, Telefon, Web und E-Mail, soweit dort vorhanden. USt-IdNr., Steuernummer und Handelsregister bitte selbst ergänzen.</p></div>`;
     h+=`<div class="grid">${fieldsHTML(FD,f,'fs_')}</div><div class="row" style="margin-top:12px"><button class="btn" data-a="savef">${isNew?'Firma anlegen':'Speichern'}</button>${isNew?'<button class="btn sec" data-a="back2">Abbrechen</button>':'<button class="btn sec" data-a="geo">📍 Koordinaten ermitteln</button><button class="btn del" data-a="delf">Firma löschen</button>'}</div>${!isNew&&f.lat!=null?`<p class="hint" style="margin:8px 0 0">Koordinaten: ${(+f.lat).toFixed(4)}, ${(+f.lon).toFixed(4)}</p>`:''}
     ${isNew?'':`<p class="hint" style="margin-top:10px">Angelegt: ${fmtDT(f.created)||'–'} · Zuletzt geändert: ${fmtDT(f.updated)||'–'}</p>`}`;
   }else if(fTab==='kontakte'||fTab==='maschinen'){
@@ -1295,19 +1358,36 @@ function renderFD(){
       h+=L.length?`<div class="scroll"><table class="tbl"><tr><th>Name</th><th>Funktion</th><th>Telefon</th><th>Mobil</th><th>E-Mail</th></tr>${L.map(k=>`<tr class="clk" data-a="edit" data-i="${k.id}"><td>${esc(k.name)}</td><td>${esc(k.funktion)}</td><td>${esc(k.telefon)}</td><td>${esc(k.mobil)}</td><td>${esc(k.email)}</td></tr>`).join('')}</table></div>`:'<div class="empty">Noch keine Kontakte.</div>';
     else
       h+=L.length?`<div class="scroll"><table class="tbl"><tr><th>Maschine</th><th>Serien-Nr.</th><th>Standort</th><th>Letzter Einsatz</th><th>Nächste Wartung</th><th></th></tr>${L.map(m=>{const w=machWart(rs,m),dd=w.due?daysFrom(w.due):null;
-        return `<tr class="clk" data-a="edit" data-i="${m.id}"><td>${esc(m.bezeichnung)}${m.hersteller||m.typ?'<br><small>'+esc([m.hersteller,m.typ].filter(Boolean).join(' '))+'</small>':''}</td><td>${esc(m.serial)}</td><td>${esc(m.standort)}</td><td>${w.last?fmtDate(w.last):''}</td><td class="${dd!==null&&dd<0?'late':dd!==null&&dd<=30?'soon':''}">${w.due?fmtDate(w.due):''}</td><td class="r"><button class="btn sec sm" data-a="masrep" data-i="${m.id}">Bericht</button></td></tr>`}).join('')}</table></div>`:'<div class="empty">Noch keine Maschinen.</div>';
+        return `<tr class="clk" data-a="edit" data-i="${m.id}"><td>${esc(m.bezeichnung)}${m.hersteller||m.typ?'<br><small>'+esc([m.hersteller,m.typ].filter(Boolean).join(' '))+'</small>':''}</td><td>${esc(m.serial)}</td><td>${esc(m.standort)}</td><td>${w.last?fmtDate(w.last):''}</td><td class="${dd!==null&&dd<0?'late':dd!==null&&dd<=30?'soon':''}">${w.due?fmtDate(w.due):''}</td><td class="r"><button class="btn sec sm o-only" data-a="masplan" data-i="${m.id}">Einplanen</button> <button class="btn sec sm" data-a="masrep" data-i="${m.id}">Bericht</button></td></tr>`}).join('')}</table></div>`:'<div class="empty">Noch keine Maschinen.</div>';
   }else{
     const L=rs.slice().sort((a,b)=>(b.datum||'').localeCompare(a.datum||'')||(b.nr||'').localeCompare(a.nr||''));
     h+=L.length?`<div class="scroll"><table class="tbl"><tr><th>Bericht</th><th>Datum</th><th>Art / Anlage</th><th>Techniker</th><th>Status</th></tr>${L.map(r=>`<tr class="clk" data-a="rep" data-i="${r.id}"><td>${esc(r.nr)}</td><td>${periodTxt(r)}</td><td>${esc(r.art)}${r.anlage?' · '+esc(r.anlage):''}</td><td>${esc(r.techniker)}</td><td><span class="tag t-${esc(r.status)}">${esc(r.status)}</span></td></tr>`).join('')}</table></div>`:'<div class="empty">Noch keine Serviceberichte zu dieser Firma.</div>';
   }
   box.innerHTML=h+'</div>';
 }
+$('fDetail').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='fWebQ'){e.preventDefault();$('fDetail').querySelector('[data-a=websearch]').click()}});
 $('fDetail').addEventListener('click',async e=>{
   const b=e.target.closest('[data-a]');if(!b)return;
   const a=b.dataset.a,isNew=fSelId==='new',f=isNew?null:firmaById(fSelId);
   const save=async()=>{try{await persistFirmen()}catch(err){alert('Fehler beim Speichern: '+err.message)}};
   if(a==='back'||a==='back2'){fSelId=null;fEdit=null;renderFirmen();return}
   if(a==='tab'){fTab=b.dataset.t;fEdit=null;renderFD();return}
+  if(a==='websearch'){
+    const q=($('fWebQ').value||'').trim();if(q.length<3)return toast('Bitte Firmennamen und Ort eingeben');
+    $('fWebRes').innerHTML='<span class="hint">Suche …</span>';
+    try{
+      const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&addressdetails=1&extratags=1&namedetails=1&accept-language=de&q='+encodeURIComponent(q));
+      if(!r.ok)throw new Error('x');webRes=(await r.json()).map(osmToFirma);
+      $('fWebRes').innerHTML=webRes.length?`<div style="border:1px solid var(--line);border-radius:8px;overflow:hidden;background:#fff">${webRes.map((x,i)=>`<div class="fitem" data-a="webuse" data-i="${i}"><b>${esc(x.name||'(ohne Namen – nur Adresse)')}</b><small>${esc([x.strasse,[x.plz,x.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '))}</small><small>${esc([x.telefon,x.web,x.email].filter(Boolean).join(' · '))}</small></div>`).join('')}</div><p class="hint" style="margin:6px 0 0">Treffer anklicken = Daten ins Formular übernehmen (danach prüfen und „Firma anlegen“).</p>`:'<span class="hint">Keine Treffer. Name kürzer oder nur mit Ort versuchen – oder Daten von Hand eintragen.</span>';
+    }catch(err){$('fWebRes').innerHTML='<span class="late">Keine Verbindung zum Kartendienst (Internet nötig).</span>'}
+    return;
+  }
+  if(a==='webuse'){
+    const x=webRes[+b.dataset.i];if(!x)return;
+    [['name','name'],['strasse','strasse'],['plz','plz'],['ort','ort'],['land','land'],['telefon','telefon'],['email','email'],['web','web']].forEach(([k,id])=>{if(x[k])$('fs_'+id).value=x[k]});
+    pendingGeo={lat:x.lat,lon:x.lon,key:[x.strasse,x.plz,x.ort].join('|')};
+    toast('Daten übernommen – bitte prüfen und ergänzen');return;
+  }
   if(a==='savef'){
     const o=readFields(FD,'fs_');
     if(!o.name)return toast('Bitte die Firmierung eintragen');
@@ -1315,6 +1395,8 @@ $('fDetail').addEventListener('click',async e=>{
       const dup=alive(firmen).find(x=>normN(x.name)===normN(o.name)&&(!o.nr||!x.nr||x.nr===o.nr));
       if(dup&&!confirm(`Die Firma „${firmaName(dup)}“ gibt es schon. Trotzdem neu anlegen?`))return;
       const n={id:uid(),created:nowIso(),...o,updated:nowIso(),kontakte:[],maschinen:[]};
+      if(pendingGeo&&pendingGeo.key===[o.strasse,o.plz,o.ort].join('|')){n.lat=pendingGeo.lat;n.lon=pendingGeo.lon}
+      pendingGeo=null;
       firmen.push(n);fSelId=n.id;
     }else{
       if(['strasse','plz','ort','land'].some(k=>(f[k]||'')!==o[k])){delete f.lat;delete f.lon}
@@ -1335,6 +1417,7 @@ $('fDetail').addEventListener('click',async e=>{
   }
   if(!f)return;
   if(a==='newrep'){openForm(null,{firma:f});return}
+  if(a==='masplan'){e.stopPropagation();if(!OFFICE)return toast('Die Plantafel gibt es nur im Büro-Modus');const m=f.maschinen.find(x=>x.id===b.dataset.i);planNew({firmaId:f.id,maschineId:m?m.id:'',kunde:firmaName(f),masch:m?m.bezeichnung:'',art:'Wartung',von:today()});return}
   if(a==='masrep'){e.stopPropagation();openForm(null,{firma:f,maschine:f.maschinen.find(m=>m.id===b.dataset.i)});return}
   if(a==='rep'){openForm(reports.find(r=>r.id===b.dataset.i));return}
   if(a==='add'){fEdit={kind:fTab,id:'new'};renderFD();return}
@@ -1447,15 +1530,15 @@ function auslastung(from,to){
     if(hit)x.n++;
     if(r.status!=='Erledigt')x.open++;
   });
-  return [...m.values()].map(x=>({...x,cap:x.t?capHours(x.t,from,to):0})).sort((a,b)=>a.name.localeCompare(b.name,'de'));
+  return [...m.values()].map(x=>({...x,cap:x.t?capHours(x.t,from,to):0,plan:x.t?planHours(x.t,from,to):0})).sort((a,b)=>a.name.localeCompare(b.name,'de'));
 }
 function renderAusl(){
   let from=$('tFrom').value,to=$('tTo').value;
   if(!from||!to||from>to)return $('oAusl').innerHTML='<div class="empty">Bitte Zeitraum wählen.</div>';
   const L=auslastung(from,to),hh=m=>h1(m);
-  $('oAusl').innerHTML=L.length?`<table class="tbl"><tr><th>Techniker</th><th>Qualifikation</th><th class="r">Verfügbar Std.</th><th class="r">Arbeit Std.</th><th class="r">Fahrzeit Std.</th><th style="min-width:140px">Auslastung</th><th class="r">Offene Berichte</th></tr>${L.map(x=>{
-    const used=(x.arb+x.fz)/60,pct=x.cap>0?Math.round(used/x.cap*100):null,col=pct===null?'#9aa5b1':pct>100?'var(--bad)':pct>=85?'var(--warn)':'var(--ok)';
-    return `<tr class="clk" data-tech="${esc(x.name)}"><td><b>${esc(x.name)}</b>${x.t&&x.t.kuerzel?' <small>('+esc(x.t.kuerzel)+')</small>':''}${x.t?'':' <small>(nicht im Stamm)</small>'}</td><td>${esc(x.t?x.t.qual:'')}</td><td class="r">${x.t?(Math.round(x.cap*10)/10).toLocaleString('de-DE'):'–'}</td><td class="r">${hh(x.arb)}</td><td class="r">${hh(x.fz)}</td>
+  $('oAusl').innerHTML=L.length?`<table class="tbl"><tr><th>Techniker</th><th>Qualifikation</th><th class="r">Verfügbar Std.</th><th class="r">Arbeit Std.</th><th class="r">Fahrzeit Std.</th><th class="r">Geplant Std.</th><th style="min-width:140px">Auslastung (Ist + Plan)</th><th class="r">Offene Berichte</th></tr>${L.map(x=>{
+    const used=(x.arb+x.fz)/60+x.plan,pct=x.cap>0?Math.round(used/x.cap*100):null,col=pct===null?'#9aa5b1':pct>100?'var(--bad)':pct>=85?'var(--warn)':'var(--ok)';
+    return `<tr class="clk" data-tech="${esc(x.name)}"><td><b>${esc(x.name)}</b>${x.t&&x.t.kuerzel?' <small>('+esc(x.t.kuerzel)+')</small>':''}${x.t?'':' <small>(nicht im Stamm)</small>'}</td><td>${esc(x.t?x.t.qual:'')}</td><td class="r">${x.t?(Math.round(x.cap*10)/10).toLocaleString('de-DE'):'–'}</td><td class="r">${hh(x.arb)}</td><td class="r">${hh(x.fz)}</td><td class="r">${x.plan?(Math.round(x.plan*10)/10).toLocaleString('de-DE'):'–'}</td>
     <td>${pct===null?'<small>keine Kapazität hinterlegt</small>':`<div style="background:#e9eff7;border-radius:6px;height:14px;overflow:hidden"><div style="width:${Math.min(100,pct)}%;height:100%;background:${col}"></div></div><b style="color:${col}">${pct} %</b>`}</td><td class="r ${x.open?'soon':''}">${x.open}</td></tr>`}).join('')}</table>`:'<div class="empty">Noch keine Techniker. Unten „Techniker verwalten“.</div>';
 }
 function setAuslPreset(){const p=$('tPreset').value;if(p!=='custom'){[$('tFrom').value,$('tTo').value]=perDates(p)}renderAusl()}
@@ -1511,6 +1594,123 @@ function foldAll(closed){const st=foldSt();foldHs().forEach(h=>{setFold(h,closed
 (function(){const st=foldSt();foldHs().forEach(h=>{h.classList.add('fold');setFold(h,!!st[h.textContent.trim()]);
   h.onclick=()=>{const c=!h.parentElement.classList.contains('closed');setFold(h,c);const s=foldSt();s[h.textContent.trim()]=c;localStorage.setItem('sb_fold',JSON.stringify(s))}})})();
 $('foldAll').onclick=()=>foldAll(true);$('unfoldAll').onclick=()=>foldAll(false);
+
+/* ---------- Plantafel (Büro) ---------- */
+const plans=()=>(settings.plan=Array.isArray(settings.plan)?settings.plan:[]);
+const addDays=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return isoD(d)};
+const dayDiff=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+const mondayOf=s=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return isoD(d)};
+let pStart=mondayOf(today()),pEdit=null;
+const planHours=(t,from,to)=>plans().filter(p=>p.techId===t.id&&p.status!=='erledigt').reduce((sum,p)=>{
+  let h=0;for(let d=p.von>from?p.von:from;d<=(p.bis<to?p.bis:to);d=addDays(d,1)){const w=new Date(d+'T12:00:00').getDay();if(w!==0&&w!==6)h+=num(p.h)||8}return sum+h},0);
+function planLabel(p){return [p.kunde,p.masch].filter(Boolean).join(' · ')||p.art||'Einsatz'}
+function techLabel(id){const t=techs().find(x=>x.id===id);return t?t.name:''}
+function absentOn(t,day){return t&&(t.abw||[]).find(a=>a.von&&day>=a.von&&day<=(a.bis||a.von))}
+function planConflicts(p){
+  const out=[],t=techs().find(x=>x.id===p.techId);if(!t)return out;
+  for(let d=p.von;d<=p.bis;d=addDays(d,1)){const a=absentOn(t,d);if(a){out.push('Abwesend am '+fmtDate(d)+(a.grund?' ('+a.grund+')':''));break}}
+  const o=plans().filter(x=>x.id!==p.id&&x.techId===p.techId&&x.status!=='erledigt'&&x.von<=p.bis&&x.bis>=p.von);
+  if(o.length)out.push('Überschneidung mit: '+o.map(planLabel).join(', '));
+  return out;
+}
+function lanePack(items){const ends=[];items.sort((a,b)=>a.s-b.s||b.e-a.e);items.forEach(it=>{let l=ends.findIndex(e=>e<it.s);if(l<0){l=ends.length;ends.push(0)}ends[l]=it.e;it.lane=l});return ends.length||1}
+function renderPlan(){
+  const N=+$('pSpan').value,from=pStart,to=addDays(pStart,N-1),days=[...Array(N)].map((_,i)=>addDays(from,i)),showIst=$('pIst').checked;
+  $('pRange').textContent=`${fmtDate(from)} – ${fmtDate(to)}`;
+  const idx=(a,b)=>({s:Math.max(0,dayDiff(from,a)),e:Math.min(N-1,dayDiff(from,b))}),vis=(a,b)=>b>=from&&a<=to;
+  const rows=[];
+  const unz=plans().filter(p=>!techs().some(t=>t.id===p.techId));
+  if(unz.length)rows.push({key:'',name:'Nicht zugeordnet',sub:'',items:[],plans:unz});
+  const names=new Set();
+  techs().filter(t=>!t.inaktiv).sort((a,b)=>a.name.localeCompare(b.name,'de')).forEach(t=>{rows.push({key:t.id,t,name:t.name,sub:t.qual||'',plans:plans().filter(p=>p.techId===t.id)});names.add(nk(t.name))});
+  if(showIst){
+    const extra=new Set();
+    reports.forEach(r=>{const t=techOf(r.techniker);if(!t&&r.techniker&&!extra.has(nk(r.techniker))&&vis(period(r)[0]||'',lastDate(r)||''))extra.add(nk(r.techniker))});
+    [...extra].forEach(k=>{const n=reports.find(r=>nk(r.techniker)===k).techniker;rows.push({key:'n:'+k,name:n,sub:'nicht im Stamm',plans:[],repOnly:true})});
+  }
+  const dh=days.map(d=>{const w=new Date(d+'T12:00:00').getDay();return `<div class="pbh ${w===0||w===6?'wk':''} ${d===today()?'td':''}">${['So','Mo','Di','Mi','Do','Fr','Sa'][w]}<br>${d.slice(8)}.${d.slice(5,7)}.</div>`}).join('');
+  let h=`<div class="pbrow pbhead"><div class="pbl"></div><div class="pbtrack">${dh}</div></div>`;
+  rows.forEach(row=>{
+    const items=[];
+    row.plans.forEach(p=>{if(!vis(p.von,p.bis))return;const x=idx(p.von,p.bis);items.push({...x,kind:'plan',id:p.id,txt:planLabel(p)+(p.art?' ('+p.art+')':''),cls:(p.status==='erledigt'?'done':'')+(planConflicts(p).length?' warn':''),title:planLabel(p)+' · '+(p.art||'')+' · '+fmtDate(p.von)+(p.bis!==p.von?' – '+fmtDate(p.bis):'')+(p.notiz?'\n'+p.notiz:'')+(planConflicts(p).length?'\n⚠ '+planConflicts(p).join('; '):'')})});
+    if(row.t)(row.t.abw||[]).forEach((a,i)=>{const b=a.bis||a.von;if(!vis(a.von,b))return;const x=idx(a.von,b);items.push({...x,kind:'abw',id:i,txt:a.grund||'Abwesend',cls:'abw',title:'Abwesenheit: '+(a.grund||'')+' '+fmtDate(a.von)+' – '+fmtDate(b)})});
+    if(showIst&&row.key!==''){
+      reports.forEach(r=>{const t=techOf(r.techniker);if(row.t?(!t||t.id!==row.t.id):nk(r.techniker)!==row.key.slice(2))return;
+        const ds=period(r);if(!ds.length||!vis(ds[0],ds[ds.length-1]))return;const x=idx(ds[0],ds[ds.length-1]);
+        items.push({...x,kind:'rep',id:r.id,txt:`${r.kunde||''}${r.anlage?' · '+r.anlage:''}`,cls:'ist '+r.status,title:`Bericht ${r.nr} · ${r.kunde} · ${r.art} · ${r.status}`})});
+    }
+    if(row.repOnly&&!items.length)return;
+    const lanes=lanePack(items),W=100/N;
+    const bg=days.map((d,i)=>{const w=new Date(d+'T12:00:00').getDay(),ab=row.t&&absentOn(row.t,d);return `<div class="pbday ${w===0||w===6?'wk':''} ${d===today()?'td':''} ${ab?'ab':''}" style="left:${i*W}%;width:${W}%"></div>`}).join('');
+    const bars=items.map(it=>`<div class="pbar ${it.cls}" data-k="${it.kind}" data-id="${esc(it.id)}" title="${esc(it.title)}" style="left:calc(${it.s*W}% + 2px);width:calc(${(it.e-it.s+1)*W}% - 4px);top:${4+it.lane*28}px">${esc(it.txt)}</div>`).join('');
+    h+=`<div class="pbrow"><div class="pbl"><b>${esc(row.name)}</b><small>${esc(row.sub)}</small></div><div class="pbtrack pbcells" data-tech="${esc(row.key)}" style="height:${lanes*28+8}px">${bg}${bars}</div></div>`;
+  });
+  $('pBoard').innerHTML=`<div style="min-width:${170+N*46}px">${h}</div>`;
+  if(!rows.length)$('pBoard').innerHTML='<div class="empty">Noch keine Techniker. Im Büro-Reiter unter „Techniker verwalten“ anlegen.</div>';
+  renderPlanWart();
+}
+function renderPlanWart(){
+  const planned=plans().filter(p=>p.status!=='erledigt');
+  const L=wartungen().filter(w=>w.days<=90).map(w=>{const f=firmaOf(w.r),m=f&&alive(f.maschinen).find(x=>(x.serial&&x.serial===w.r.serial)||(!x.serial&&x.bezeichnung===w.r.anlage));return{...w,f,m}})
+    .filter(w=>!planned.some(p=>(w.f?p.firmaId===w.f.id:nk(p.kunde)===nk(w.r.kunde))&&(!w.m||!p.maschineId||p.maschineId===w.m.id)&&(w.m||nk(p.masch)===nk(w.r.anlage)||!p.masch)));
+  $('pWart').innerHTML=L.length?`<table class="tbl"><tr><th>Fällig</th><th>Kunde</th><th>Maschine</th><th class="r">in</th><th></th></tr>${L.map((w,i)=>`<tr><td>${fmtDate(w.due)}</td><td>${esc(w.r.kunde)}</td><td>${esc(w.r.anlage||'')}${w.r.serial?' <small>('+esc(w.r.serial)+')</small>':''}</td><td class="r ${w.days<0?'late':w.days<=30?'soon':''}">${w.days<0?Math.abs(w.days)+' Tage überfällig':w.days+' Tage'}</td><td class="r"><button class="btn sec sm" data-i="${i}">Einplanen</button></td></tr>`).join('')}</table>`:'<div class="empty">Keine fälligen Wartungen ohne Termin.</div>';
+  $('pWart')._l=L;
+}
+$('pWart').onclick=e=>{const b=e.target.closest('button[data-i]');if(!b)return;const w=$('pWart')._l[+b.dataset.i];planEdit(null,{firmaId:w.f?w.f.id:'',maschineId:w.m?w.m.id:'',kunde:w.r.kunde,masch:w.r.anlage||'',art:'Wartung',von:w.due<today()?today():w.due})};
+$('pPrev').onclick=()=>{pStart=addDays(pStart,-(+$('pSpan').value));renderPlan()};
+$('pNext').onclick=()=>{pStart=addDays(pStart,+$('pSpan').value);renderPlan()};
+$('pToday').onclick=()=>{pStart=mondayOf(today());renderPlan()};
+$('pSpan').onchange=renderPlan;$('pIst').onchange=renderPlan;
+$('pBoard').addEventListener('click',e=>{
+  const bar=e.target.closest('.pbar');
+  if(bar){if(bar.dataset.k==='plan')planEdit(bar.dataset.id);else if(bar.dataset.k==='rep')openForm(reports.find(r=>r.id===bar.dataset.id));return}
+  const tr=e.target.closest('.pbcells');if(!tr)return;
+  const N=+$('pSpan').value,r=tr.getBoundingClientRect(),i=Math.min(N-1,Math.max(0,Math.floor((e.clientX-r.left)/r.width*N)));
+  planEdit(null,{techId:tr.dataset.tech.startsWith('n:')?'':tr.dataset.tech,von:addDays(pStart,i)});
+});
+/* Einsatz anlegen / bearbeiten */
+function planEdit(id,preset){
+  pEdit=id||'new';const p=id?plans().find(x=>x.id===id):{status:'geplant',art:'Wartung',h:8,...preset};
+  if(!p)return;if(!p.bis)p.bis=p.von||today();if(!p.von)p.von=today();
+  const L=alive(firmen).sort((a,b)=>(a.name||'').localeCompare(b.name||'','de'));
+  $('pdTech').innerHTML='<option value="">– nicht zugeordnet –</option>'+techs().filter(t=>!t.inaktiv||t.id===p.techId).map(t=>`<option value="${t.id}">${esc(t.name)}${t.qual?' – '+esc(t.qual):''}</option>`).join('');
+  $('pdFirma').innerHTML='<option value="">– Firma wählen –</option>'+L.map(f=>`<option value="${f.id}">${esc(firmaName(f))}${f.ort?' – '+esc(f.ort):''}</option>`).join('');
+  $('pdTech').value=p.techId||'';$('pdFirma').value=firmaById(p.firmaId)?p.firmaId:'';
+  pdMach(p.maschineId||'');
+  $('pdKunde').value=p.kunde||'';$('pdMasch').value=p.masch||'';$('pdArt').value=p.art||'Wartung';$('pdVon').value=p.von;$('pdBis').value=p.bis;$('pdH').value=p.h??8;$('pdNotiz').value=p.notiz||'';$('pdDone').checked=p.status==='erledigt';
+  $('pdTitle').textContent=id?'Einsatz bearbeiten':'Einsatz planen';$('pdDel').classList.toggle('hide',!id);$('pdRep').classList.toggle('hide',false);
+  $('planDlg').classList.remove('hide');pdWarn();$('planDlg').scrollIntoView({block:'nearest'});
+}
+function pdMach(sel){
+  const f=firmaById($('pdFirma').value);
+  $('pdMach').innerHTML='<option value="">– Maschine wählen –</option>'+(f?alive(f.maschinen).map(m=>`<option value="${m.id}">${esc(m.bezeichnung)}${m.serial?' ('+esc(m.serial)+')':''}</option>`).join(''):'');
+  $('pdMach').value=sel||'';
+}
+function pdRead(){
+  const f=firmaById($('pdFirma').value),m=f&&f.maschinen.find(x=>x.id===$('pdMach').value);
+  const o={techId:$('pdTech').value,firmaId:f?f.id:'',maschineId:m?m.id:'',kunde:f?firmaName(f):$('pdKunde').value.trim(),masch:m?[m.bezeichnung,m.typ].filter(Boolean).join(' '):$('pdMasch').value.trim(),art:$('pdArt').value,von:$('pdVon').value,bis:$('pdBis').value||$('pdVon').value,h:num($('pdH').value)||8,notiz:$('pdNotiz').value.trim(),status:$('pdDone').checked?'erledigt':'geplant'};
+  return o;
+}
+function pdWarn(){const o={...pdRead(),id:pEdit==='new'?'':pEdit};const c=o.von&&o.bis>=o.von?planConflicts(o):[];$('pdWarn').innerHTML=c.map(x=>'⚠ '+esc(x)).join('<br>')}
+$('pdFirma').onchange=()=>{const f=firmaById($('pdFirma').value);pdMach('');if(f)$('pdKunde').value=firmaName(f);pdWarn()};
+$('pdMach').onchange=()=>{const f=firmaById($('pdFirma').value),m=f&&f.maschinen.find(x=>x.id===$('pdMach').value);if(m)$('pdMasch').value=m.bezeichnung;pdWarn()};
+['pdTech','pdVon','pdBis'].forEach(i=>$(i).onchange=()=>{if($('pdBis').value<$('pdVon').value)$('pdBis').value=$('pdVon').value;pdWarn()});
+$('pdCancel').onclick=()=>{$('planDlg').classList.add('hide');pEdit=null};
+$('pdSave').onclick=async()=>{
+  const o=pdRead();if(!o.von)return toast('Bitte ein Datum wählen');if(!o.kunde&&!o.masch)return toast('Bitte Firma oder Bezeichnung angeben');
+  if(o.bis<o.von)return toast('„bis“ liegt vor „von“');
+  if(pEdit==='new')plans().push({id:uid(),...o,updated:nowIso()});else{const p=plans().find(x=>x.id===pEdit);if(p)Object.assign(p,o,{updated:nowIso()})}
+  try{await persistSettings()}catch(err){return alert('Fehler beim Speichern: '+err.message)}
+  $('planDlg').classList.add('hide');pEdit=null;renderPlan();toast('Einsatz gespeichert ✓');
+};
+$('pdDel').onclick=async()=>{if(pEdit==='new'||!confirm('Diesen Einsatz wirklich löschen?'))return;settings.plan=plans().filter(p=>p.id!==pEdit);try{await persistSettings()}catch(e){}$('planDlg').classList.add('hide');pEdit=null;renderPlan()};
+$('pdRep').onclick=()=>{
+  const o=pdRead(),f=firmaById(o.firmaId),m=f&&f.maschinen.find(x=>x.id===o.maschineId);
+  openForm(null,{firma:f||null,maschine:m||null,tech:techLabel(o.techId),datum:o.von,art:o.art,kunde:o.kunde,masch:o.masch});
+};
+$('bPlan').onclick=()=>{renderPlan();show('plan')};
+/* Von Firmen aus einplanen */
+function planNew(pre){renderPlan();show('plan');planEdit(null,pre)}
 
 // Voreinstellung Auswertung
 $('tPreset').value='month';[$('tFrom').value,$('tTo').value]=perDates('month');
