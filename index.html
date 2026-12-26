@@ -57,6 +57,11 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
 .empty{text-align:center;color:var(--mut);padding:30px 10px}
 .stick{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 10px;display:flex;gap:8px;flex-wrap:wrap}
 .hide{display:none!important}
+.card>h2.fold{cursor:pointer;user-select:none;display:flex;justify-content:space-between;align-items:center}
+.card>h2.fold::after{content:'▾';font-size:16px}.card.closed>h2.fold::after{content:'▸'}
+.card.closed>*:not(h2){display:none!important}.card.closed>h2{margin-bottom:0}
+details.card>summary{cursor:pointer;font-weight:700;color:var(--pri);text-transform:uppercase;letter-spacing:.04em;font-size:14px}
+details.card[open]>summary{margin-bottom:10px}
 #vFirmen.layout{display:grid;grid-template-columns:minmax(260px,1fr) 2fr;gap:14px;align-items:start}
 .tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:12px;border-bottom:2px solid var(--line)}
 .tabs button{background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-2px;padding:9px 12px;font:inherit;font-weight:600;color:var(--mut);cursor:pointer}
@@ -106,6 +111,17 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
       <input id="fq" type="search" placeholder="Firma suchen (Name, Ort, Kundennr. …)">
       <button class="btn sm" id="fNew">+ Firma</button>
     </div>
+    <details class="card" id="fFilt">
+      <summary>Filter: PLZ, Umgebung, Maschinen</summary>
+      <div class="grid" style="grid-template-columns:1fr 1fr">
+        <div><label>PLZ beginnt mit (mehrere mit Komma)</label><input id="fPlz" placeholder="z. B. 72, 78"></div>
+        <div><label>Maschine / Typ / Hersteller</label><input id="fMasch" list="dlMasch" placeholder="z. B. CNC"><datalist id="dlMasch"></datalist></div>
+        <div><label>Umkreis um (PLZ oder Ort)</label><input id="fCtr" placeholder="z. B. 72175 Dornhan"></div>
+        <div><label>Radius</label><select id="fKm"><option value="25">25 km</option><option value="50" selected>50 km</option><option value="100">100 km</option><option value="150">150 km</option><option value="250">250 km</option></select></div>
+      </div>
+      <div class="row" style="margin-top:8px"><button class="btn sm" id="fGeoGo">Umkreis anwenden</button><button class="btn sec sm" id="fGeoAll">Koordinaten aller Firmen ermitteln</button><button class="btn sec sm" id="fFiltClr">Filter zurücksetzen</button></div>
+      <p class="hint" id="fGeoInfo" style="margin:8px 0 0">Für den Umkreis braucht jede Firma Koordinaten. Sie werden einmalig über OpenStreetMap ermittelt (Internet nötig, die Firmenadresse wird dafür dorthin übertragen) und danach gespeichert.</p>
+    </details>
     <div class="card" style="padding:0"><div id="fList"></div></div>
     <div class="card">
       <h2>Firmenstamm abgleichen</h2>
@@ -273,6 +289,7 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
 
 <!-- BÜRO -->
 <section id="vOffice" class="hide o-only">
+  <div class="row" style="margin-bottom:10px"><span class="hint" style="flex:1">Auf die Überschrift einer Karte klicken zum Auf- und Zuklappen.</span><button class="btn sec sm" id="foldAll">Alle zuklappen</button><button class="btn sec sm" id="unfoldAll">Alle aufklappen</button></div>
   <div class="card">
     <h2>Auslastung der Techniker</h2>
     <div class="grid" style="margin-bottom:10px">
@@ -1109,6 +1126,7 @@ const SUB={
   kontakte:{t:'Kontakt',def:[['name','Name *'],['funktion','Funktion / Abteilung'],['telefon','Telefon'],['mobil','Mobil'],['email','E-Mail'],['notiz','Notiz','t']]},
   maschinen:{t:'Maschine',def:[['bezeichnung','Bezeichnung *'],['hersteller','Hersteller'],['typ','Typ / Modell'],['serial','Seriennummer'],['baujahr','Baujahr'],['standort','Standort / Halle'],['notiz','Notiz','t']]}
 };
+const FK=[...FD.map(d=>d[0]),'lat','lon'];
 const alive=a=>(a||[]).filter(x=>!x.deleted);
 const nowIso=()=>new Date().toISOString();
 const normN=s=>String(s||'').toLowerCase().replace(/\b(gmbh|mbh|ag|kg|ohg|ug|co|e\.?\s?k\.?)\b/g,'').replace(/[^a-z0-9äöüß]/g,'');
@@ -1166,9 +1184,9 @@ function mergeFirmen(inc){
     if(byName){l.aliasIds=[...new Set([...(l.aliasIds||[]),x.id])]}
     (x.aliasIds||[]).forEach(a=>{if(a!==l.id&&!(l.aliasIds||[]).includes(a))(l.aliasIds=l.aliasIds||[]).push(a)});
     if((x.updated||'')>(l.updated||'')){
-      FD.forEach(d=>{const k=d[0];if(byName&&!String(x[k]||'').trim()&&String(l[k]||'').trim())return;l[k]=x[k]||''});
+      FK.forEach(k=>{if(byName&&!String(x[k]||'').trim()&&String(l[k]||'').trim())return;if(x[k]===undefined||x[k]==='')delete l[k];else l[k]=x[k]});
       l.updated=x.updated;if(x.deleted)l.deleted=true;else delete l.deleted;
-    }else if(byName){FD.forEach(d=>{const k=d[0];if(!String(l[k]||'').trim()&&String(x[k]||'').trim())l[k]=x[k]})}
+    }else if(byName){FK.forEach(k=>{if(!String(l[k]||'').trim()&&String(x[k]||'').trim())l[k]=x[k]})}
     if((x.created||'')&&(!l.created||x.created<l.created))l.created=x.created;
     if(x.test&&!l.test)l.test=true;
     ['kontakte','maschinen'].forEach(k=>{
@@ -1189,13 +1207,58 @@ function mergeFirmen(inc){
 function renderFirmen(){
   const q=$('fq').value.toLowerCase().trim(),cnt=new Map(),open=new Map();
   reports.forEach(r=>{const f=firmaOf(r);if(f){cnt.set(f,(cnt.get(f)||0)+1);if(r.status!=='Erledigt')open.set(f,(open.get(f)||0)+1)}});
-  const L=alive(firmen).filter(f=>!q||JSON.stringify([f.name,f.zusatz,f.nr,f.plz,f.ort,f.strasse,f.ustId,f.steuernr]).toLowerCase().includes(q)).sort((a,b)=>(a.name||'').localeCompare(b.name||'','de'));
-  $('fList').innerHTML=L.length?L.map(f=>`<div class="fitem ${f.id===fSelId?'on':''}" data-id="${f.id}"><b>${esc(firmaName(f))}</b><small>${f.nr?esc(f.nr)+' · ':''}${esc([f.plz,f.ort].filter(Boolean).join(' '))||'ohne Ort'}</small><small>${alive(f.maschinen).length} Maschinen · ${alive(f.kontakte).length} Kontakte · ${cnt.get(f)||0} Berichte${open.get(f)?' · <span class="late">'+open.get(f)+' offen</span>':''}</small></div>`).join('')
+  const plz=$('fPlz').value.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean),ms=$('fMasch').value.toLowerCase().trim(),km=+$('fKm').value;
+  let noGeo=0;const dist=new Map();
+  let L=alive(firmen).filter(f=>(!q||JSON.stringify([f.name,f.zusatz,f.nr,f.plz,f.ort,f.strasse,f.ustId,f.steuernr]).toLowerCase().includes(q))
+    &&(!plz.length||plz.some(p=>String(f.plz||'').trim().startsWith(p)))
+    &&(!ms||alive(f.maschinen).some(m=>[m.bezeichnung,m.hersteller,m.typ,m.serial].join(' ').toLowerCase().includes(ms)))
+    &&(!fCenter||(f.lat!=null&&f.lon!=null?(dist.set(f,distKm(fCenter,f)),dist.get(f)<=km):(noGeo++,false))));
+  L=fCenter?L.sort((a,b)=>dist.get(a)-dist.get(b)):L.sort((a,b)=>(a.name||'').localeCompare(b.name||'','de'));
+  const act=plz.length||ms||fCenter;
+  $('fFilt').querySelector('summary').textContent='Filter: PLZ, Umgebung, Maschinen'+(act?` (aktiv – ${L.length} Treffer)`:'');
+  if(fCenter)$('fGeoInfo').textContent=`Umkreis ${km} km um „${fCenter.txt}“${noGeo?` · ${noGeo} Firma/Firmen ohne Koordinaten nicht berücksichtigt (Knopf „Koordinaten aller Firmen ermitteln“)`:''}`;
+  const ml=new Set();alive(firmen).forEach(f=>alive(f.maschinen).forEach(m=>[m.typ,m.bezeichnung,m.hersteller].forEach(v=>v&&ml.add(v))));
+  $('dlMasch').innerHTML=[...ml].sort((a,b)=>a.localeCompare(b,'de')).map(v=>`<option value="${esc(v)}">`).join('');
+  $('fList').innerHTML=L.length?L.map(f=>`<div class="fitem ${f.id===fSelId?'on':''}" data-id="${f.id}"><b>${esc(firmaName(f))}</b><small>${f.nr?esc(f.nr)+' · ':''}${esc([f.plz,f.ort].filter(Boolean).join(' '))||'ohne Ort'}${dist.has(f)?' · '+Math.round(dist.get(f))+' km':''}</small><small>${alive(f.maschinen).length} Maschinen · ${alive(f.kontakte).length} Kontakte · ${cnt.get(f)||0} Berichte${open.get(f)?' · <span class="late">'+open.get(f)+' offen</span>':''}</small></div>`).join('')
     :`<div class="empty">${firmen.length?'Keine Treffer.':'Noch keine Firmen. „+ Firma“ oder „Firmen aus Berichten anlegen“.'}</div>`;
   $('vFirmen').classList.toggle('det',fSelId!==null);
   renderFD();
 }
-$('fq').oninput=renderFirmen;
+$('fq').oninput=renderFirmen;$('fPlz').oninput=renderFirmen;$('fMasch').oninput=renderFirmen;$('fKm').onchange=renderFirmen;
+let fCenter=null;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function distKm(a,b){const R=6371,t=x=>x*Math.PI/180,dl=t(b.lat-a.lat),dn=t(b.lon-a.lon),h=Math.sin(dl/2)**2+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+async function geocode(q){const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=de&q='+encodeURIComponent(q));if(!r.ok)throw new Error('Dienst nicht erreichbar');const j=await r.json();return j[0]?{lat:+j[0].lat,lon:+j[0].lon}:null}
+async function geoFirma(f){
+  const land=f.land||'Deutschland';
+  for(const q of [[f.strasse,[f.plz,f.ort].filter(Boolean).join(' '),land].filter(Boolean).join(', '),[[f.plz,f.ort].filter(Boolean).join(' '),land].join(', ')]){
+    if(!f.plz&&!f.ort)return null;
+    const g=await geocode(q);if(g)return g;await sleep(1100);
+  }
+  return null;
+}
+$('fGeoGo').onclick=async()=>{
+  const t=$('fCtr').value.trim();if(!t){fCenter=null;$('fGeoInfo').textContent='Bitte PLZ oder Ort eintragen.';return renderFirmen()}
+  $('fGeoInfo').textContent='Suche …';
+  try{const g=await geocode(t+', Deutschland');if(!g){$('fGeoInfo').textContent='Ort nicht gefunden.';return}fCenter={...g,txt:t};renderFirmen()}
+  catch(e){$('fGeoInfo').textContent='Keine Verbindung zum Kartendienst (Internet nötig).'}
+};
+$('fGeoAll').onclick=async()=>{
+  const todo=alive(firmen).filter(f=>f.lat==null&&(f.plz||f.ort));
+  if(!todo.length)return toast('Alle Firmen haben schon Koordinaten');
+  if(!confirm(`Für ${todo.length} Firma/Firmen Koordinaten über OpenStreetMap ermitteln? Die Firmenadressen werden dafür an den Kartendienst übertragen. Das dauert ca. ${Math.ceil(todo.length*1.2)} Sekunden.`))return;
+  let ok=0,i=0;
+  try{
+    for(const f of todo){
+      i++;$('fGeoInfo').textContent=`Ermittle Koordinaten … ${i}/${todo.length}`;
+      const g=await geoFirma(f);if(g){f.lat=g.lat;f.lon=g.lon;f.updated=nowIso();ok++}
+      await sleep(1100);
+    }
+  }catch(e){toast('Abgebrochen: '+e.message)}
+  try{await persistFirmen()}catch(e){}
+  renderFirmen();toast(`${ok} von ${todo.length} Firmen mit Koordinaten versehen`);
+};
+$('fFiltClr').onclick=()=>{$('fPlz').value=$('fMasch').value=$('fCtr').value='';fCenter=null;$('fGeoInfo').textContent='';renderFirmen()};
 $('fList').onclick=e=>{const it=e.target.closest('.fitem');if(!it)return;fSelId=it.dataset.id;fTab='stamm';fEdit=null;renderFirmen();window.scrollTo(0,0)};
 $('fNew').onclick=()=>{fSelId='new';fTab='stamm';fEdit=null;renderFirmen();window.scrollTo(0,0)};
 
@@ -1219,7 +1282,7 @@ function renderFD(){
   let h=`<div class="card"><div class="row" style="margin-bottom:10px"><button class="btn sec sm onlyn" data-a="back">← Firmen</button><h2 style="margin:0;flex:1;text-transform:none;font-size:18px">${isNew?'Neue Firma':esc(firmaName(f))}</h2>${isNew?'':'<button class="btn sm" data-a="newrep">+ Neuer Bericht</button>'}</div>
   <div class="tabs">${tabs.map(t=>`<button data-a="tab" data-t="${t[0]}" class="${fTab===t[0]?'on':''}" ${isNew&&t[0]!=='stamm'?'disabled style="opacity:.4"':''}>${t[1]}${t[2]!==undefined?'<span class="cnt">'+t[2]+'</span>':''}</button>`).join('')}</div>`;
   if(fTab==='stamm'){
-    h+=`<div class="grid">${fieldsHTML(FD,f,'fs_')}</div><div class="row" style="margin-top:12px"><button class="btn" data-a="savef">${isNew?'Firma anlegen':'Speichern'}</button>${isNew?'<button class="btn sec" data-a="back2">Abbrechen</button>':'<button class="btn del" data-a="delf">Firma löschen</button>'}</div>
+    h+=`<div class="grid">${fieldsHTML(FD,f,'fs_')}</div><div class="row" style="margin-top:12px"><button class="btn" data-a="savef">${isNew?'Firma anlegen':'Speichern'}</button>${isNew?'<button class="btn sec" data-a="back2">Abbrechen</button>':'<button class="btn sec" data-a="geo">📍 Koordinaten ermitteln</button><button class="btn del" data-a="delf">Firma löschen</button>'}</div>${!isNew&&f.lat!=null?`<p class="hint" style="margin:8px 0 0">Koordinaten: ${(+f.lat).toFixed(4)}, ${(+f.lon).toFixed(4)}</p>`:''}
     ${isNew?'':`<p class="hint" style="margin-top:10px">Angelegt: ${fmtDT(f.created)||'–'} · Zuletzt geändert: ${fmtDT(f.updated)||'–'}</p>`}`;
   }else if(fTab==='kontakte'||fTab==='maschinen'){
     const S=SUB[fTab],L=alive(f[fTab]);
@@ -1253,8 +1316,17 @@ $('fDetail').addEventListener('click',async e=>{
       if(dup&&!confirm(`Die Firma „${firmaName(dup)}“ gibt es schon. Trotzdem neu anlegen?`))return;
       const n={id:uid(),created:nowIso(),...o,updated:nowIso(),kontakte:[],maschinen:[]};
       firmen.push(n);fSelId=n.id;
-    }else{Object.assign(f,o);f.updated=nowIso()}
+    }else{
+      if(['strasse','plz','ort','land'].some(k=>(f[k]||'')!==o[k])){delete f.lat;delete f.lon}
+      Object.assign(f,o);f.updated=nowIso();
+    }
     await save();renderFirmen();toast('Firma gespeichert ✓');return;
+  }
+  if(a==='geo'&&f){
+    if(!confirm('Die Adresse der Firma wird zur Ermittlung der Koordinaten an OpenStreetMap übertragen. Fortfahren?'))return;
+    try{const g=await geoFirma(f);if(!g)return toast('Adresse nicht gefunden');f.lat=g.lat;f.lon=g.lon;f.updated=nowIso();await save();renderFirmen();toast('Koordinaten gespeichert ✓')}
+    catch(err){toast('Keine Verbindung zum Kartendienst')}
+    return;
   }
   if(a==='delf'){
     const n=reportsOf(f).length;
@@ -1430,6 +1502,15 @@ $('oTechs').addEventListener('click',async e=>{
     await save();toast('Techniker gespeichert ✓');
   }
 });
+
+/* Auf-/zuklappbare Karten */
+const foldSt=()=>{try{return JSON.parse(localStorage.getItem('sb_fold')||'{}')}catch(e){return{}}};
+const foldHs=()=>[...document.querySelectorAll('#vOffice>.card>h2,#vList .side>.card>h2,#vFirmen .fl>.card>h2')];
+function setFold(h,closed){h.parentElement.classList.toggle('closed',closed)}
+function foldAll(closed){const st=foldSt();foldHs().forEach(h=>{setFold(h,closed);st[h.textContent.trim()]=closed});localStorage.setItem('sb_fold',JSON.stringify(st))}
+(function(){const st=foldSt();foldHs().forEach(h=>{h.classList.add('fold');setFold(h,!!st[h.textContent.trim()]);
+  h.onclick=()=>{const c=!h.parentElement.classList.contains('closed');setFold(h,c);const s=foldSt();s[h.textContent.trim()]=c;localStorage.setItem('sb_fold',JSON.stringify(s))}})})();
+$('foldAll').onclick=()=>foldAll(true);$('unfoldAll').onclick=()=>foldAll(false);
 
 // Voreinstellung Auswertung
 $('tPreset').value='month';[$('tFrom').value,$('tTo').value]=perDates('month');
