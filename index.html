@@ -60,6 +60,12 @@ canvas{width:100%;height:160px;border:1px dashed var(--mut);border-radius:8px;ba
 .empty{text-align:center;color:var(--mut);padding:30px 10px}
 .stick{position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 30%);padding:14px 0 10px;display:flex;gap:8px;flex-wrap:wrap}
 .hide{display:none!important}
+body.office .t-only{display:none!important}
+#cGrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}.ch{text-align:center;font-size:12px;color:var(--mut);font-weight:600}
+.cd{position:relative;text-align:center;padding:10px 0;border-radius:8px;background:#f7f9fb;cursor:pointer;font-size:15px}.cd.wk{background:#f0f2f4}.cd.has{background:var(--pri);color:#fff;font-weight:700}.cd.td{outline:2px solid var(--acc)}.cd.sel{outline:3px solid var(--ink)}
+.cd span{position:absolute;top:1px;right:4px;font-size:10px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:flex;align-items:center;justify-content:center;padding:12px}.modal .card{max-width:480px;width:100%;max-height:90vh;overflow:auto;margin:0}
+.syl{display:flex;gap:10px;align-items:center;margin:0 0 10px;font-size:15px;color:var(--ink)}
 .pbrow{display:flex;border-bottom:1px solid var(--line)}.pbhead{background:#eef3f8;position:sticky;top:0}
 .pbl{width:170px;flex:none;padding:6px 8px;border-right:1px solid var(--line);background:#fff}.pbl small{display:block;color:var(--mut);font-size:11px}
 .pbtrack{position:relative;flex:1;min-width:0;display:flex}.pbcells{display:block;cursor:cell}
@@ -111,6 +117,7 @@ details.card[open]>summary{margin-bottom:10px}
   <div class="hg"><button id="bFirm" class="on">Firmen</button><button id="bNewFirm" class="sub">+ Firma</button></div>
   <div class="hg"><button id="bList">Berichte</button><button id="bNew" class="sub">+ Bericht</button></div>
   <div class="hg o-only"><button id="bPlan">Plantafel</button><button id="bNewPlan" class="sub">+ Einsatz</button></div>
+  <div class="hg t-only"><button id="bCal">Plan</button></div>
   <button id="bOffice" class="o-only">Büro</button>
   <button id="bSet" title="Einstellungen">⚙</button>
 </header>
@@ -136,13 +143,17 @@ details.card[open]>summary{margin-bottom:10px}
     </details>
     <div class="card" style="padding:0"><div id="fList"></div></div>
     <div class="card">
-      <h2>Firmenstamm abgleichen</h2>
+      <h2>Datenabgleich</h2>
       <div class="row">
-        <button class="btn sec sm" id="fFromRep">Firmen aus Berichten anlegen</button>
-        <button class="btn sec sm o-only" id="fExport">Firmenstamm exportieren (für Techniker)</button>
-        <button class="btn sec sm" id="fImp">Firmenstamm / Bundle importieren</button>
+        <button class="btn" id="fSendBtn" data-sync="send">⬆ An Büro senden</button>
+        <button class="btn sec" id="fRecvBtn" data-sync="recv">⬇ Daten empfangen</button>
       </div>
-      <p class="hint" style="margin:8px 0 0">Techniker: Firmen werden mit „Ans Büro senden“ (Reiter Berichte) automatisch mitgeschickt. Büro: Exportieren und den Technikern schicken – die importieren die Datei hier.</p>
+      <p class="hint" style="margin:8px 0 0" data-synchint></p>
+    </div>
+    <div class="card">
+      <h2>Firmen aus Berichten</h2>
+      <button class="btn sec sm" id="fFromRep">Firmen aus Berichten anlegen</button>
+      <p class="hint" style="margin:8px 0 0">Legt für alle Kunden aus bisherigen Berichten, die noch keine Firma haben, eine Firma an.</p>
     </div>
   </div>
   <div class="fd" id="fDetail"></div>
@@ -152,13 +163,13 @@ details.card[open]>summary{margin-bottom:10px}
 <section id="vList" class="layout hide">
   <aside class="side">
     <div class="card">
-    <h2>Ans Büro senden</h2>
-    <div class="row">
-      <button class="btn sm" id="bSendNew">Neue Berichte senden</button>
-      <button class="btn sec sm" id="bSendSel">Markierte senden</button>
+      <h2>Datenabgleich</h2>
+      <div class="row">
+        <button class="btn" id="bSendNew" data-sync="send">⬆ An Büro senden</button>
+        <button class="btn sec" id="bImport" data-sync="recv">⬇ Daten empfangen</button>
+      </div>
+      <p class="hint" style="margin:8px 0 0" data-synchint></p>
     </div>
-    <p class="hint" style="margin:8px 0 0">Öffnet das Teilen-Menü (Mail, AirDrop, Teams …). Im Büro: „Berichte importieren“.</p>
-  </div>
 
     <div class="card o-only">
     <h2>Abrechnung der markierten Berichte</h2>
@@ -180,7 +191,6 @@ details.card[open]>summary{margin-bottom:10px}
     <div class="row">
       <button class="btn sec sm o-only" id="bCsv">Excel/CSV-Export (alle Berichte)</button>
       <button class="btn sec sm" id="bBackup">Backup speichern (JSON)</button>
-      <button class="btn sec sm" id="bImport">Importieren (Berichte, Firmen, Backup)</button>
       <button class="btn del sm hide" id="bTestDel">Testdaten löschen</button>
       <input type="file" id="fImport" accept=".json,application/json" class="hide" multiple>
     </div>
@@ -299,6 +309,20 @@ details.card[open]>summary{margin-bottom:10px}
   </form>
 </section>
 
+<!-- MEIN PLAN (Techniker) -->
+<section id="vCal" class="hide t-only" style="max-width:760px;margin:0 auto">
+  <div class="card">
+    <h2>Mein Plan</h2>
+    <div class="row" style="margin-bottom:10px"><label style="margin:0">Ich bin</label><select id="cMe" style="width:auto;flex:1;min-width:160px"></select></div>
+    <div class="row" style="margin-bottom:10px;justify-content:space-between"><button class="btn sec sm" id="cPrev">‹</button><b id="cTitle"></b><button class="btn sec sm" id="cNext">›</button></div>
+    <div id="cGrid"></div>
+    <p class="hint" style="margin:8px 0 0">Blaue Tage = Einsatz geplant. Tag antippen = nur diesen Tag anzeigen.</p>
+    <p class="hint" id="cStand" style="margin:4px 0 0"></p>
+  </div>
+  <div class="row" style="margin-bottom:8px;justify-content:space-between"><h2 id="cListTitle" style="margin:0;font-size:15px;color:var(--pri);text-transform:uppercase"></h2><button class="btn sec sm hide" id="cAll">Alle kommenden</button></div>
+  <div id="cList"></div>
+</section>
+
 <!-- PLANTAFEL -->
 <section id="vPlan" class="hide o-only">
   <div class="card">
@@ -308,7 +332,7 @@ details.card[open]>summary{margin-bottom:10px}
       <b id="pRange" style="min-width:180px;text-align:center"></b>
       <select id="pSpan" style="width:auto"><option value="7">1 Woche</option><option value="14" selected>2 Wochen</option><option value="28">4 Wochen</option></select>
       <label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" id="pIst" class="chk" checked> Berichte (Ist) anzeigen</label>
-      <button class="btn sm" id="pNew" style="margin-left:auto">+ Einsatz planen</button>
+      <button class="btn sec sm" id="pExport" style="margin-left:auto">⬆ An Techniker senden</button><button class="btn sm" id="pNew">+ Einsatz planen</button>
     </div>
     <div class="scroll" id="pBoard" style="border:1px solid var(--line);border-radius:8px"></div>
     <p class="hint" style="margin:8px 0 0"><span style="color:var(--pri);font-weight:700">Blau</span> = geplanter Einsatz · <span style="color:#8795a3;font-weight:700">grau</span> = erledigt · schraffiert = Abwesenheit · grün/orange/rot umrandet = vorhandene Berichte (Ist) · roter Rahmen = Konflikt. Leere Fläche anklicken = neuen Einsatz anlegen, Balken anklicken = bearbeiten.</p>
@@ -433,6 +457,16 @@ details.card[open]>summary{margin-bottom:10px}
   <div class="stick"><button class="btn" id="bSetSave">Einstellungen speichern</button></div>
 </section>
 </main>
+<div id="syncDlg" class="modal hide"><div class="card">
+  <h2 id="syTitle">Daten senden</h2>
+  <p class="hint" style="margin-top:0">Wähle, was in die Datei soll. Danach öffnet sich das Teilen-Menü (Mail, Teams, WhatsApp, AirDrop …) bzw. die Datei wird gespeichert.</p>
+  <label class="syl"><input type="checkbox" id="syRep" class="chk"> <span id="syRepT"></span></label>
+  <label class="syl" id="syOnlySelL"><input type="checkbox" id="syOnlySel" class="chk"> <span id="syOnlySelT"></span></label>
+  <label class="syl"><input type="checkbox" id="syFirm" class="chk"> <span id="syFirmT"></span></label>
+  <label class="syl o-only"><input type="checkbox" id="syPlan" class="chk"> <span id="syPlanT"></span></label>
+  <label class="syl" style="margin-top:6px;border-top:1px solid var(--line);padding-top:10px"><input type="checkbox" id="syAll" class="chk"> <span>Alles senden (nicht nur Neues / Geändertes)</span></label>
+  <div class="row" style="margin-top:12px"><button class="btn" id="sySend">Datei vorbereiten &amp; senden</button><button class="btn sec" id="syCancel">Abbrechen</button></div>
+</div></div>
 <div id="toast"></div>
 
 <script>
@@ -527,6 +561,8 @@ function show(v){
   $('vSet').classList.toggle('hide',v!=='set');
   $('vOffice').classList.toggle('hide',v!=='office');
   $('vPlan').classList.toggle('hide',v!=='plan');
+  $('vCal').classList.toggle('hide',v!=='cal');
+  $('bCal').classList.toggle('on',v==='cal');
   $('bPlan').classList.toggle('on',v==='plan');
   $('bList').classList.toggle('on',v==='list');
   $('bNew').classList.toggle('on',v==='form');
@@ -737,7 +773,7 @@ $('bNewFirm').onclick=()=>{$('fNew').onclick();show('firmen')};
 $('bNewPlan').onclick=()=>planNew({von:today()});
 $('pNew').onclick=()=>planEdit(null,{von:today()});
 $('bFirm').onclick=()=>{if(innerWidth<=700){fSelId=null;fEdit=null}renderFirmen();show('firmen')};
-function goBack(){const v=back||'firmen';renderList();renderFirmen();if(v==='office'&&OFFICE)renderOffice();if(v==='plan'&&OFFICE)renderPlan();show((v==='office'||v==='plan')&&!OFFICE?'firmen':v)}
+function goBack(){const v=back||'firmen';renderList();renderFirmen();if(v==='office'&&OFFICE)renderOffice();if(v==='plan'&&OFFICE)renderPlan();if(v==='cal'&&!OFFICE)renderCal();show(((v==='office'||v==='plan')&&!OFFICE)||(v==='cal'&&OFFICE)?'firmen':v)}
 
 /* Fotos verkleinern */
 $('fFoto').onchange=async e=>{
@@ -927,7 +963,7 @@ $('bCsv').onclick=()=>{
 const bundle=(rs,fs)=>({format:'servicebericht-v2',von:String(settings.kuerzel||''),exportiert:new Date().toISOString(),berichte:rs,firmen:fs});
 const doBackup=()=>{download(`backup_serviceberichte_${today()}.json`,JSON.stringify(bundle(reports,firmen)),'application/json');localStorage.setItem('sb_lastBackup',new Date().toISOString());renderBackupInfo()};
 $('bBackup').onclick=doBackup;$('bBackup2').onclick=doBackup;
-$('bImport').onclick=()=>$('fImport').click();$('fImp').onclick=()=>$('fImport').click();
+$('bImport').onclick=$('fRecvBtn').onclick=()=>$('fImport').click();
 function mergeReports(list){
   let n=0;
   (list||[]).forEach(r=>{
@@ -943,19 +979,22 @@ function mergeReports(list){
   return n;
 }
 $('fImport').onchange=async e=>{
-  let n=0,fn=0,bad=0,fch=false;
+  let n=0,fn=0,bad=0,fch=false,planUpd=false;
   for(const f of e.target.files){
     try{
       const data=JSON.parse(await f.text());
       if(Array.isArray(data))n+=mergeReports(data);
-      else if(data&&(data.berichte||data.firmen)){n+=mergeReports(data.berichte);if(data.firmen){fn+=mergeFirmen(data.firmen);fch=true}}
+      else if(data&&(data.berichte||data.firmen||data.plan)){
+        n+=mergeReports(data.berichte);if(data.firmen){fn+=mergeFirmen(data.firmen);fch=true}
+        if(data.plan&&!OFFICE){localStorage.setItem('sb_plan',JSON.stringify(data.plan));localStorage.setItem('sb_techs',JSON.stringify(data.techs||[]));localStorage.setItem('sb_planstand',data.stand||nowIso());planUpd=true}
+      }
       else throw new Error('Format');
     }catch(err){bad++}
   }
   try{
     await persist();if(fch)await persistFirmen();
     renderList();renderFirmen();
-    toast(`${n} Bericht(e)${fch?` · ${fn} Firma/Firmen`:''} übernommen`+(bad?` · ${bad} Datei(en) nicht lesbar`:''));
+    toast('Empfangen: '+[`${n} Bericht(e)`,fch&&`${fn} Firma/Firmen neu oder geändert`,planUpd&&'Einsatzplan aktualisiert'].filter(Boolean).join(' · ')+(bad?` · ${bad} Datei(en) nicht lesbar`:''));
   }catch(err){alert('Fehler beim Speichern: '+err.message)}
   e.target.value='';
 };
@@ -966,7 +1005,9 @@ const seenF=()=>{try{return JSON.parse(localStorage.getItem('sb_fseen')||'{}')}c
 const needFirmen=()=>{const sn=seenF();return firmen.filter(f=>sn[f.id]!==touched(f))};
 function updSend(){
   const n=reports.filter(needSend).length,m=needFirmen().length;
-  $('bSendNew').textContent=`Neue Berichte & Firmen senden (${n}${m?' + '+m+' Firmen':''})`;$('bSendNew').disabled=!n&&!m;
+  const t=OFFICE?'⬆ An Techniker senden':`⬆ An Büro senden${n||m?' ('+n+' Berichte'+(m?', '+m+' Firmen':'')+')':''}`;
+  ['bSendNew','fSendBtn'].forEach(id=>$(id).textContent=t);
+  document.querySelectorAll('[data-synchint]').forEach(e=>e.textContent=OFFICE?'Büro → Techniker: Firmenstamm, Einsatzplan und Technikerliste. „Empfangen“ lädt die Dateien der Techniker (Berichte, neue Firmen).':'Techniker → Büro: neue und geänderte Berichte und Firmen. „Empfangen“ lädt den Firmenstamm und Einsatzplan vom Büro.');
 }
 async function shareJson(name,text,title,msg){
   const file=new File([text],name,{type:'application/json'});
@@ -991,12 +1032,6 @@ async function sendReports(rs){
   try{await persist()}catch(e){}
   renderList();
 }
-$('bSendNew').onclick=()=>sendReports(reports.filter(needSend));
-$('bSendSel').onclick=()=>{const rs=selected();rs.length?sendReports(rs):toast('Bitte zuerst Berichte markieren')};
-$('fExport').onclick=async()=>{
-  if(!firmen.length)return toast('Noch keine Firmen angelegt');
-  if(await shareJson(`Firmenstamm_${today()}.json`,JSON.stringify(bundle([],firmen)),'Firmenstamm',`Firmenstamm (${alive(firmen).length} Firmen)`))toast('Firmenstamm exportiert – Techniker importieren ihn unter „Firmen“');
-};
 
 /* ---------- Zeitstempel ---------- */
 const fmtDT=iso=>{
@@ -1159,7 +1194,7 @@ $('bRole').onclick=()=>{
   }
   try{localStorage.setItem('sb_role',want)}catch(e){}
   OFFICE=want==='office';document.body.classList.toggle('office',OFFICE);document.body.classList.toggle('tech',!OFFICE);
-  if(!OFFICE&&(!$('vOffice').classList.contains('hide')||!$('vPlan').classList.contains('hide')))show('firmen');
+  if((!OFFICE&&(!$('vOffice').classList.contains('hide')||!$('vPlan').classList.contains('hide')))||(OFFICE&&!$('vCal').classList.contains('hide')))show('firmen');
   roleInfo();renderList();renderFirmen();toast(OFFICE?'Büro-Modus aktiv':'Techniker-Modus aktiv');
 };
 
@@ -1287,6 +1322,7 @@ function renderFirmen(){
   $('dlMasch').innerHTML=[...ml].sort((a,b)=>a.localeCompare(b,'de')).map(v=>`<option value="${esc(v)}">`).join('');
   $('fList').innerHTML=L.length?L.map(f=>`<div class="fitem ${f.id===fSelId?'on':''}" data-id="${f.id}"><b>${esc(firmaName(f))}</b><small>${f.nr?esc(f.nr)+' · ':''}${esc([f.plz,f.ort].filter(Boolean).join(' '))||'ohne Ort'}${dist.has(f)?' · '+Math.round(dist.get(f))+' km':''}</small><small>${alive(f.maschinen).length} Maschinen · ${alive(f.kontakte).length} Kontakte · ${cnt.get(f)||0} Berichte${open.get(f)?' · <span class="late">'+open.get(f)+' offen</span>':''}</small></div>`).join('')
     :`<div class="empty">${firmen.length?'Keine Treffer.':'Noch keine Firmen. „+ Firma“ oder „Firmen aus Berichten anlegen“.'}</div>`;
+  updSend();
   $('vFirmen').classList.toggle('det',fSelId!==null);
   renderFD();
 }
@@ -1715,6 +1751,105 @@ $('pdRep').onclick=()=>{
 $('bPlan').onclick=()=>{renderPlan();show('plan')};
 /* Von Firmen aus einplanen */
 function planNew(pre){renderPlan();show('plan');planEdit(null,pre)}
+
+/* ---------- Techniker: Mein Plan (Kalender) ---------- */
+const storedPlan=()=>{try{return JSON.parse(localStorage.getItem('sb_plan')||'[]')}catch(e){return[]}};
+const storedTechs=()=>{try{return JSON.parse(localStorage.getItem('sb_techs')||'[]')}catch(e){return[]}};
+const planSrc=()=>mode==='datei'&&plans().length?plans():storedPlan();
+const techSrc=()=>mode==='datei'&&techs().length?techs():storedTechs();
+function myTech(){
+  const L=techSrc().filter(t=>!t.inaktiv),id=localStorage.getItem('sb_me');
+  let t=L.find(x=>x.id===id);if(t)return t;
+  const k=kz();if(k){t=L.find(x=>(x.kuerzel||'').toUpperCase()===k);if(t)return t}
+  const last=reports.slice().sort((a,b)=>(b.updated||'').localeCompare(a.updated||''))[0];
+  return last?L.find(x=>nk(x.name)===nk(last.techniker))||null:null;
+}
+let cMonth=today().slice(0,7),cDay=null;
+function renderCal(){
+  const L=techSrc().filter(t=>!t.inaktiv).sort((a,b)=>a.name.localeCompare(b.name,'de')),me=myTech();
+  $('cMe').innerHTML=(me?'':'<option value="">– bitte wählen –</option>')+L.map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');
+  if(me)$('cMe').value=me.id;
+  const st=localStorage.getItem('sb_planstand');
+  $('cStand').textContent=mode==='datei'&&plans().length?'Live-Daten vom Büro-PC.':(st?`Stand des Plans: ${fmtDT(st)}. Neuen Plan vom Büro unter „Firmen“ → „Importieren“ laden.`:'Noch kein Plan vom Büro geladen. Das Büro schickt eine Datei „Firmenstamm …json“, die du unter „Firmen“ → „Importieren“ lädst.');
+  const mine=me?planSrc().filter(p=>p.techId===me.id&&p.status!=='erledigt'):[];
+  // Monatsraster
+  const [y,m]=cMonth.split('-').map(Number),first=new Date(y,m-1,1),off=(first.getDay()+6)%7,dim=new Date(y,m,0).getDate();
+  $('cTitle').textContent=first.toLocaleDateString('de-DE',{month:'long',year:'numeric'});
+  const cnt=d=>mine.filter(p=>p.von<=d&&p.bis>=d).length;
+  let g=['Mo','Di','Mi','Do','Fr','Sa','So'].map(x=>`<div class="ch">${x}</div>`).join('')+'<div></div>'.repeat(off);
+  for(let d=1;d<=dim;d++){const iso=`${cMonth}-${String(d).padStart(2,'0')}`,n=cnt(iso),w=new Date(iso+'T12:00:00').getDay();
+    g+=`<div class="cd ${n?'has':''} ${iso===today()?'td':''} ${iso===cDay?'sel':''} ${w===0||w===6?'wk':''}" data-d="${iso}">${d}${n?`<span>${n}</span>`:''}</div>`}
+  $('cGrid').innerHTML=g;
+  // Liste
+  let l=mine.filter(p=>cDay?(p.von<=cDay&&p.bis>=cDay):p.bis>=today()).sort((a,b)=>a.von.localeCompare(b.von)||a.bis.localeCompare(b.bis));
+  $('cListTitle').textContent=cDay?`Einsätze am ${fmtDate(cDay)}`:'Kommende Einsätze';
+  $('cAll').classList.toggle('hide',!cDay);
+  const dt=p=>{const f=x=>new Date(x+'T12:00:00').toLocaleDateString('de-DE',{weekday:'short',day:'2-digit',month:'2-digit'});return p.bis!==p.von?f(p.von)+' – '+f(p.bis):f(p.von)};
+  $('cList').innerHTML=!me?'<div class="empty">Bitte oben deinen Namen wählen.</div>':l.length?l.map(p=>{
+    const f=firmaById(p.firmaId),mach=f&&f.maschinen.find(x=>x.id===p.maschineId),addr=f?firmaAddr(f):'',ks=f?alive(f.kontakte):[];
+    const tel=f&&f.telefon;
+    return `<div class="card" style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><b>${esc(dt(p))}</b><span class="tag" style="background:var(--pri)">${esc(p.art||'Einsatz')}</span></div>
+    <div style="font-size:17px;margin:4px 0"><b>${esc(f?firmaName(f):p.kunde)}</b>${(mach?mach.bezeichnung:p.masch)?'<br>'+esc(mach?[mach.bezeichnung,mach.typ].filter(Boolean).join(' ')+(mach.serial?' ('+mach.serial+')':''):p.masch):''}</div>
+    ${addr?`<div>📍 <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}" target="_blank" rel="noopener">${esc(addr)}</a></div>`:''}
+    ${tel?`<div>📞 <a href="tel:${esc(tel.replace(/[^+\d]/g,''))}">${esc(tel)}</a></div>`:''}
+    ${ks.map(k=>`<div class="hint">👤 ${esc(k.name)}${k.funktion?' ('+esc(k.funktion)+')':''}${k.mobil||k.telefon?' · <a href="tel:'+esc((k.mobil||k.telefon).replace(/[^+\d]/g,''))+'">'+esc(k.mobil||k.telefon)+'</a>':''}</div>`).join('')}
+    ${mach&&mach.standort?`<div class="hint">Standort: ${esc(mach.standort)}</div>`:''}
+    ${p.notiz?`<div style="margin-top:6px;padding:6px 8px;background:#fff9e6;border-radius:6px">${esc(p.notiz)}</div>`:''}
+    <div class="row" style="margin-top:8px"><button class="btn sm" data-p="${p.id}">Bericht anlegen</button></div></div>`}).join(''):'<div class="empty">Nichts geplant.</div>';
+  $('cList')._m=mine;
+}
+$('cGrid').onclick=e=>{const c=e.target.closest('.cd');if(!c)return;cDay=cDay===c.dataset.d?null:c.dataset.d;renderCal()};
+$('cAll').onclick=()=>{cDay=null;renderCal()};
+$('cPrev').onclick=()=>{const[y,m]=cMonth.split('-').map(Number);cMonth=isoD(new Date(y,m-2,1)).slice(0,7);renderCal()};
+$('cNext').onclick=()=>{const[y,m]=cMonth.split('-').map(Number);cMonth=isoD(new Date(y,m,1)).slice(0,7);renderCal()};
+$('cMe').onchange=()=>{localStorage.setItem('sb_me',$('cMe').value);renderCal()};
+$('cList').onclick=e=>{
+  const b=e.target.closest('button[data-p]');if(!b)return;
+  const p=$('cList')._m.find(x=>x.id===b.dataset.p),me=myTech(),f=firmaById(p.firmaId),m=f&&f.maschinen.find(x=>x.id===p.maschineId);
+  openForm(null,{firma:f||null,maschine:m||null,tech:me?me.name:'',datum:p.von<today()&&p.bis>=today()?today():p.von,art:p.art,kunde:p.kunde,masch:p.masch});
+};
+$('bCal').onclick=()=>{renderCal();show('cal')};
+/* ---------- Abgleich-Dialog: Daten senden ---------- */
+function syncCounts(){
+  const all=$('syAll').checked,so=$('syOnlySel').checked;
+  const nr=so?sel.size:(all?reports.length:reports.filter(needSend).length),nf=all?alive(firmen).length+firmen.filter(f=>f.deleted).length:needFirmen().length;
+  $('syRepT').textContent=`Berichte (${nr})`;$('syFirmT').textContent=`Firmen (${nf}) mit Kontakten und Maschinen`;
+  $('syPlanT').textContent=`Einsatzplan (${plans().length} Einsätze) und Technikerliste`;
+  $('syOnlySelT').textContent=`Nur die ${sel.size} markierten Berichte`;
+  $('syOnlySelL').classList.toggle('hide',!sel.size);
+  if(!sel.size)$('syOnlySel').checked=false;
+}
+function openSync(pre){
+  pre=pre||{};
+  $('syTitle').textContent=OFFICE?'Daten an Techniker senden':'Daten an Büro senden';
+  $('syRep').checked=OFFICE?false:true;$('syFirm').checked=true;$('syPlan').checked=OFFICE&&pre.plan!==false;$('syAll').checked=OFFICE;$('syOnlySel').checked=false;
+  if(OFFICE&&pre.plan){$('syRep').checked=false}
+  syncCounts();$('syncDlg').classList.remove('hide');
+}
+['syAll','syOnlySel','syRep','syFirm'].forEach(i=>$(i).onchange=syncCounts);
+$('syCancel').onclick=()=>$('syncDlg').classList.add('hide');
+$('syncDlg').addEventListener('click',e=>{if(e.target===$('syncDlg'))$('syncDlg').classList.add('hide')});
+document.querySelectorAll('[data-sync=send]').forEach(b=>b.onclick=()=>openSync());
+document.querySelectorAll('[data-sync=recv]').forEach(b=>b.onclick=()=>$('fImport').click());
+$('pExport').onclick=()=>openSync({plan:true});
+$('sySend').onclick=async()=>{
+  const all=$('syAll').checked,so=$('syOnlySel').checked;
+  const rs=$('syRep').checked?(so?selected():(all?reports.slice():reports.filter(needSend))):[];
+  const fs=$('syFirm').checked?(all?firmen.slice():needFirmen()):[];
+  const pkg=bundle(rs,fs),wantPlan=OFFICE&&$('syPlan').checked;
+  if(wantPlan){pkg.plan=plans();pkg.techs=techs().map(t=>({id:t.id,name:t.name,kuerzel:t.kuerzel,qual:t.qual,inaktiv:t.inaktiv}));pkg.stand=nowIso()}
+  if(!rs.length&&!fs.length&&!wantPlan)return toast('Nichts zu senden – alles ist schon übertragen');
+  $('syncDlg').classList.add('hide');
+  const who=OFFICE?'an_Techniker':'an_Buero'+(kz()?'_'+kz():'');
+  const parts=[rs.length&&`${rs.length} Bericht(e)`,fs.length&&`${fs.length} Firma/Firmen`,wantPlan&&'Einsatzplan'].filter(Boolean).join(', ');
+  const ok=await shareJson(`Abgleich_${who}_${today()}.json`,JSON.stringify(pkg),'Servicebericht-Abgleich',parts);
+  if(!ok)return;
+  const now=nowIso();
+  if(!OFFICE)rs.forEach(r=>{const x=reports.find(y=>y.id===r.id);if(x)x.gesendetAm=now});
+  if(fs.length){const sn=seenF();fs.forEach(f=>sn[f.id]=touched(f));localStorage.setItem('sb_fseen',JSON.stringify(sn))}
+  try{await persist()}catch(e){}
+  renderList();renderFirmen();toast('Bereit: '+parts);
+};
 
 // Voreinstellung Auswertung
 $('tPreset').value='month';[$('tFrom').value,$('tTo').value]=perDates('month');
