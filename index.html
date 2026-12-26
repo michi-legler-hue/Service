@@ -123,7 +123,7 @@ details.card[open]>summary{margin-bottom:10px}
   <div class="hg"><button id="bList">Berichte</button><button id="bNew" class="sub">+ Bericht</button></div>
   <div class="hg o-only"><button id="bPlan">Plantafel</button><button id="bNewPlan" class="sub">+ Einsatz</button></div>
   <div class="hg t-only"><button id="bCal">Plan</button></div>
-  <button id="bOffice" class="o-only">Büro</button>
+  <button id="bOffice" class="o-only">Büro<span id="bOfficeCnt"></span></button>
   <button id="bSet" title="Einstellungen">⚙</button>
 </header>
 <main>
@@ -393,6 +393,11 @@ details.card[open]>summary{margin-bottom:10px}
 <!-- BÜRO -->
 <section id="vOffice" class="hide o-only">
   <div class="row" style="margin-bottom:10px"><span class="hint" style="flex:1">Auf die Überschrift einer Karte klicken zum Auf- und Zuklappen.</span><button class="btn sec sm" id="foldAll">Alle zuklappen</button><button class="btn sec sm" id="unfoldAll">Alle aufklappen</button></div>
+  <div class="card" id="cNN">
+    <h2>Nicht zugeordnet <span id="nnCnt" class="cnt"></span></h2>
+    <p class="hint" style="margin-top:0">Einsätze und Berichte ohne Techniker (leer oder „N.N.“). Hier direkt einem Techniker zuweisen.</p>
+    <div id="oNN"></div>
+  </div>
   <div class="card">
     <h2>Kennzahlen</h2>
     <div class="row" style="margin-bottom:10px;align-items:center"><label style="margin:0">Jahr</label><select id="kJahr" style="width:auto"></select><label class="syl" style="margin:0"><input type="checkbox" id="kOpen" class="chk"> <span>offene Berichte mitzählen</span></label></div>
@@ -653,6 +658,7 @@ function updSel(){
   $('chkAll').checked=visible.length>0&&visible.every(r=>sel.has(r.id));
 }
 function renderList(){
+  if(typeof updNN==='function'&&OFFICE)updNN();
   const q=$('q').value.toLowerCase().trim(), st=$('fStatus').value, ab=$('fAbr').value;
   const tf=$('fTech').value;
   visible=reports.filter(r=>(!st||(st==='_offen'?r.status!=='Erledigt':r.status===st))&&(!tf||r.techniker===tf)&&(!ab||(ab==='ja'?r.abgerechnet:!r.abgerechnet))&&(!q||JSON.stringify([r.nr,r.kunde,r.kundennr,r.techniker,r.anlage,r.serial,r.auftrag,r.adresse,r.fehler,r.arbeiten,r.intern]).toLowerCase().includes(q)))
@@ -1212,7 +1218,7 @@ const h1=m=>(m/60).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFracti
 function csvDownload(name,head,rows){
   download(name,'\ufeff'+[head,...rows].map(r=>r.map(cell).join(';')).join('\r\n'),'text/csv;charset=utf-8');
 }
-function renderOffice(){fillDefTech();renderKpi();renderLogPanels();renderAusl();renderTechs();renderArt();renderChkTpl();renderOpen();renderWartung();renderAus();renderBackupInfo()}
+function renderOffice(){renderNN();fillDefTech();renderKpi();renderLogPanels();renderAusl();renderTechs();renderArt();renderChkTpl();renderOpen();renderWartung();renderAus();renderBackupInfo()}
 
 function renderOpen(){
   const ot=$('oTech').value,op=reports.filter(r=>r.status!=='Erledigt'&&(!ot||r.techniker===ot)).sort((a,b)=>lastDate(a).localeCompare(lastDate(b)));
@@ -1664,6 +1670,7 @@ $('fMas').onchange=applyMas;
 /* ---------- Techniker, Filter, Auslastung (Büro) ---------- */
 const techs=()=>(settings.techs=Array.isArray(settings.techs)?settings.techs:[]);
 const nk=s=>String(s||'').trim().toLowerCase();
+const isNN=n=>{const x=String(n||'').trim();return !x||/^(n\.?\s?n\.?|nicht zugeordnet|unbekannt|tbd)$/i.test(x)};
 const techOf=n=>techs().find(t=>nk(t.name)===nk(n)||(t.kuerzel&&nk(t.kuerzel)===nk(n)))||null;
 const techNames=()=>[...new Set([...reports.map(r=>(r.techniker||'').trim()),...techs().filter(t=>!t.inaktiv).map(t=>t.name)].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'de'));
 function fillTechSelects(){
@@ -1688,9 +1695,9 @@ function capHours(t,from,to){
 function auslastung(from,to){
   const m=new Map();
   const get=n=>{const t=techOf(n),k=t?'t:'+t.id:'n:'+nk(n);if(!m.has(k))m.set(k,{name:t?t.name:n,t,arb:0,fz:0,open:0,n:0});return m.get(k)};
-  techs().filter(t=>!t.inaktiv).forEach(t=>get(t.name));
+  techs().filter(t=>!t.inaktiv&&!isNN(t.name)).forEach(t=>get(t.name));
   reports.forEach(r=>{
-    if(!r.techniker)return;
+    if(isNN(r.techniker))return;
     const x=get(r.techniker);let hit=false;
     getTage(r).forEach(d=>{const ds=d.datum||r.datum;if(ds>=from&&ds<=to){x.arb+=workMinT(d);x.fz+=span(d.anBeginn,d.anEnde)+span(d.rueBeginn,d.rueEnde);hit=true}});
     if(hit)x.n++;
@@ -1786,10 +1793,10 @@ function renderPlan(){
   $('pRange').textContent=`${fmtDate(from)} – ${fmtDate(to)}`;
   const idx=(a,b)=>({s:Math.max(0,dayDiff(from,a)),e:Math.min(N-1,dayDiff(from,b))}),vis=(a,b)=>b>=from&&a<=to;
   const rows=[];
-  const unz=plans().filter(p=>!techs().some(t=>t.id===p.techId));
+  const unz=plans().filter(p=>!techs().some(t=>t.id===p.techId&&!isNN(t.name)));
   if(unz.length)rows.push({key:'',name:'Nicht zugeordnet',sub:'',items:[],plans:unz});
   const names=new Set();
-  techs().filter(t=>!t.inaktiv).sort((a,b)=>a.name.localeCompare(b.name,'de')).forEach(t=>{rows.push({key:t.id,t,name:t.name,sub:t.qual||'',plans:plans().filter(p=>p.techId===t.id)});names.add(nk(t.name))});
+  techs().filter(t=>!t.inaktiv&&!isNN(t.name)).sort((a,b)=>a.name.localeCompare(b.name,'de')).forEach(t=>{rows.push({key:t.id,t,name:t.name,sub:t.qual||'',plans:plans().filter(p=>p.techId===t.id)});names.add(nk(t.name))});
   if(showIst){
     const extra=new Set();
     reports.forEach(r=>{const t=techOf(r.techniker);if(!t&&r.techniker&&!extra.has(nk(r.techniker))&&vis(period(r)[0]||'',lastDate(r)||''))extra.add(nk(r.techniker))});
@@ -1814,7 +1821,7 @@ function renderPlan(){
   });
   $('pBoard').innerHTML=`<div style="min-width:${170+N*46}px">${h}</div>`;
   if(!rows.length)$('pBoard').innerHTML='<div class="empty">Noch keine Techniker. Im Büro-Reiter unter „Techniker verwalten“ anlegen.</div>';
-  renderPlanWart();
+  renderPlanWart();updNN();
 }
 function renderPlanWart(){
   const planned=plans().filter(p=>p.status!=='erledigt');
@@ -1851,7 +1858,7 @@ let lastDrag=0;
     const p=plans().find(y=>y.id===x.id);if(!p)return;
     const old={...p,techId:techLabel(p.techId)};
     if(shift){p.von=addDays(p.von,shift);p.bis=addDays(p.bis,shift)}
-    if(row){const k=row.dataset.tech;if(k===''||techs().some(t=>t.id===k))p.techId=k}
+    if(row){const k=row.dataset.tech;if(k===''||techs().some(t=>t.id===k&&!isNN(t.name)))p.techId=k}
     const nw={...p,techId:techLabel(p.techId)};
     const dd=diffTxt(old,nw,['techId','von','bis']);if(!dd)return renderPlan();
     stampSet(p);logAdd('Einsatz',p.id,planLabel(p),'verschoben',dd.replace('techId','Techniker'));
@@ -1891,7 +1898,7 @@ function planEdit(id,preset){
   pEdit=id||'new';const p=id?plans().find(x=>x.id===id):{status:'geplant',art:'Wartung',h:8,...preset};
   if(!p)return;if(!p.bis)p.bis=p.von||today();if(!p.von)p.von=today();
   const L=alive(firmen).sort((a,b)=>(a.name||'').localeCompare(b.name||'','de'));
-  $('pdTech').innerHTML='<option value="">– nicht zugeordnet –</option>'+techs().filter(t=>!t.inaktiv||t.id===p.techId).map(t=>`<option value="${t.id}">${esc(t.name)}${t.qual?' – '+esc(t.qual):''}</option>`).join('');
+  $('pdTech').innerHTML='<option value="">– nicht zugeordnet –</option>'+techs().filter(t=>(!t.inaktiv&&!isNN(t.name))||t.id===p.techId).map(t=>`<option value="${t.id}">${esc(t.name)}${t.qual?' – '+esc(t.qual):''}</option>`).join('');
   $('pdFirma').innerHTML='<option value="">– Firma wählen –</option>'+L.map(f=>`<option value="${f.id}">${esc(firmaName(f))}${f.ort?' – '+esc(f.ort):''}</option>`).join('');
   $('pdTech').value=p.techId||'';$('pdFirma').value=firmaById(p.firmaId)?p.firmaId:'';
   pdMach(p.maschineId||'');
@@ -2402,15 +2409,15 @@ $('kJahr').onchange=$('kOpen').onchange=renderKpi;
 
 
 /* ---------- Techniker-Auswahl & Standard-Techniker ---------- */
-function techChoices(){const a=techSrc().filter(t=>!t.inaktiv).map(t=>t.name).sort((x,y)=>x.localeCompare(y,'de'));return a.length?a:techNames()}
+function techChoices(){const a=techSrc().filter(t=>!t.inaktiv&&!isNN(t.name)).map(t=>t.name).sort((x,y)=>x.localeCompare(y,'de'));return a.length?a:techNames().filter(n=>!isNN(n))}
 function defTechName(){
   const id=localStorage.getItem('sb_me'),t=id&&techSrc().find(x=>x.id===id&&!x.inaktiv);
   return t?t.name:(localStorage.getItem('sb_defName')||localStorage.getItem('sb_techniker')||'');
 }
 function techSelSync(){
   const L=techChoices(),v=$('techniker').value.trim(),s=$('technikerSel');
-  s.innerHTML='<option value="">– Techniker wählen –</option>'+L.map(n=>`<option>${esc(n)}</option>`).join('')+'<option value="__o">Anderer Name …</option>';
-  s.value=v?(L.includes(v)?v:'__o'):'';
+  s.innerHTML='<option value="">– Techniker wählen –</option><option value="N.N.">N.N. – noch nicht zugeordnet</option>'+L.map(n=>`<option>${esc(n)}</option>`).join('')+'<option value="__o">Anderer Name …</option>';
+  s.value=v?(isNN(v)?'N.N.':L.includes(v)?v:'__o'):'';
   $('techniker').classList.toggle('hide',s.value!=='__o');$('techniker').required=s.value==='__o';
 }
 $('technikerSel').onchange=()=>{
@@ -2430,6 +2437,41 @@ function setDefTech(name){
   fillDefTech();toast(name?`Standard-Techniker: ${name}`:'Kein Standard-Techniker – zuletzt verwendeter wird vorgeschlagen');
 }
 $('s_defTech').onchange=()=>setDefTech($('s_defTech').value);$('o_defTech').onchange=()=>setDefTech($('o_defTech').value);
+
+
+/* ---------- Nicht zugeordnet (N.N.) ---------- */
+const nnPlans=()=>plans().filter(p=>p.status!=='erledigt'&&!techs().some(t=>t.id===p.techId&&!isNN(t.name)));
+const nnReports=()=>reports.filter(r=>isNN(r.techniker));
+function updNN(){const n=nnPlans().length+nnReports().length;$('bOfficeCnt').innerHTML=n?` <span style="background:var(--bad);color:#fff;border-radius:10px;padding:0 6px;font-size:11px;font-weight:700">${n}</span>`:''}
+function renderNN(){
+  const P=nnPlans().sort((a,b)=>(a.von||'').localeCompare(b.von||'')),R=nnReports().sort((a,b)=>(b.datum||'').localeCompare(a.datum||'')||(b.nr||'').localeCompare(a.nr||''));
+  const opts='<option value="">Techniker wählen …</option>'+techs().filter(t=>!t.inaktiv&&!isNN(t.name)).sort((a,b)=>a.name.localeCompare(b.name,'de')).map(t=>`<option value="${t.id}">${esc(t.name)}</option>`).join('');
+  const act=(k,id)=>`<div class="row" style="flex-wrap:nowrap;gap:6px"><select class="nn-sel" style="width:auto;min-width:130px">${opts}</select><button class="btn sm" data-nn="${k}" data-id="${esc(id)}">Zuweisen</button></div>`;
+  $('nnCnt').textContent=(P.length+R.length)||'';
+  let h='';
+  if(P.length)h+=`<h3 style="margin:6px 0;font-size:14px">Einsätze ohne Techniker (${P.length})</h3><div class="scroll"><table class="tbl"><tr><th>Datum</th><th>Firma · Maschine</th><th>Art</th><th>Zuweisen</th></tr>${P.map(p=>`<tr><td class="clk" data-open="p" data-id="${esc(p.id)}">${fmtDate(p.von)}${p.bis&&p.bis!==p.von?' – '+fmtDate(p.bis):''}</td><td class="clk" data-open="p" data-id="${esc(p.id)}">${esc(planLabel(p))}</td><td>${esc(p.art||'')}</td><td>${act('p',p.id)}</td></tr>`).join('')}</table></div>`;
+  if(R.length)h+=`<h3 style="margin:12px 0 6px;font-size:14px">Berichte ohne Techniker (${R.length})</h3><div class="scroll"><table class="tbl"><tr><th>Bericht</th><th>Datum</th><th>Kunde</th><th>Art / Status</th><th>Zuweisen</th></tr>${R.map(r=>`<tr><td class="clk" data-open="r" data-id="${esc(r.id)}">${esc(r.nr)}</td><td>${periodTxt(r)}</td><td>${esc(r.kunde)}</td><td>${esc(r.art)} · <span class="tag t-${esc(r.status)}">${esc(r.status)}</span></td><td>${act('r',r.id)}</td></tr>`).join('')}</table></div>`;
+  $('oNN').innerHTML=h||'<div class="empty">✓ Alles ist einem Techniker zugeordnet.</div>';
+  updNN();
+}
+$('oNN').addEventListener('click',async e=>{
+  const o=e.target.closest('[data-open]');
+  if(o){if(o.dataset.open==='p'){renderPlan();show('plan');planEdit(o.dataset.id)}else openForm(reports.find(r=>r.id===o.dataset.id));return}
+  const b=e.target.closest('[data-nn]');if(!b)return;
+  const sel=b.parentElement.querySelector('.nn-sel'),t=techs().find(x=>x.id===sel.value);if(!t)return toast('Bitte zuerst einen Techniker wählen');
+  if(b.dataset.nn==='p'){
+    const p=plans().find(x=>x.id===b.dataset.id);if(!p)return;
+    p.techId=t.id;stampSet(p);logAdd('Einsatz',p.id,planLabel(p),'Techniker zugewiesen',t.name);
+    try{await persistSettings()}catch(err){return alert('Fehler beim Speichern: '+err.message)}
+    const w=planConflicts(p);toast(w.length?`Zugewiesen an ${t.name} – Achtung: ${w[0]}`:`Zugewiesen an ${t.name} ✓`);
+  }else{
+    const r=reports.find(x=>x.id===b.dataset.id);if(!r)return;const old=r.techniker||'–';
+    r.techniker=t.name;r.updated=nowIso();r.geaendertVon=who();logAdd('Bericht',r.id,`${r.nr} · ${r.kunde}`,'Techniker zugewiesen',`${old} → ${t.name}`);
+    try{await persist()}catch(err){return alert('Fehler beim Speichern: '+err.message)}
+    toast(`Zugewiesen an ${t.name} ✓`);
+  }
+  renderNN();renderList();renderAusl();
+});
 
 // Voreinstellung Auswertung
 $('tPreset').value='month';[$('tFrom').value,$('tTo').value]=perDates('month');
