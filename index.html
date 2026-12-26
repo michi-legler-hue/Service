@@ -394,6 +394,12 @@ details.card[open]>summary{margin-bottom:10px}
 <section id="vOffice" class="hide o-only">
   <div class="row" style="margin-bottom:10px"><span class="hint" style="flex:1">Auf die Überschrift einer Karte klicken zum Auf- und Zuklappen.</span><button class="btn sec sm" id="foldAll">Alle zuklappen</button><button class="btn sec sm" id="unfoldAll">Alle aufklappen</button></div>
   <div class="card">
+    <h2>Kennzahlen</h2>
+    <div class="row" style="margin-bottom:10px;align-items:center"><label style="margin:0">Jahr</label><select id="kJahr" style="width:auto"></select><label class="syl" style="margin:0"><input type="checkbox" id="kOpen" class="chk"> <span>offene Berichte mitzählen</span></label></div>
+    <div id="oKpi"></div>
+    <div class="row" style="margin-top:12px"><button class="btn sec sm" id="bKCsv">Als CSV speichern</button><button class="btn sec sm" id="bKPdf">Als PDF speichern</button></div>
+  </div>
+  <div class="card">
     <h2>Auslastung der Techniker</h2>
     <div class="grid" style="margin-bottom:10px">
       <div><label>Zeitraum</label><select id="tPreset"><option value="week">Diese Woche</option><option value="nweek">Nächste Woche</option><option value="lweek">Letzte Woche</option><option value="month">Dieser Monat</option><option value="nmonth">Nächster Monat</option><option value="lmonth">Letzter Monat</option><option value="year">Dieses Jahr</option><option value="custom">Eigener Zeitraum</option></select></div>
@@ -1199,7 +1205,7 @@ const h1=m=>(m/60).toLocaleString('de-DE',{minimumFractionDigits:1,maximumFracti
 function csvDownload(name,head,rows){
   download(name,'\ufeff'+[head,...rows].map(r=>r.map(cell).join(';')).join('\r\n'),'text/csv;charset=utf-8');
 }
-function renderOffice(){renderLogPanels();renderAusl();renderTechs();renderArt();renderChkTpl();renderOpen();renderWartung();renderAus();renderBackupInfo()}
+function renderOffice(){renderKpi();renderLogPanels();renderAusl();renderTechs();renderArt();renderChkTpl();renderOpen();renderWartung();renderAus();renderBackupInfo()}
 
 function renderOpen(){
   const ot=$('oTech').value,op=reports.filter(r=>r.status!=='Erledigt'&&(!ot||r.techniker===ot)).sort((a,b)=>lastDate(a).localeCompare(lastDate(b)));
@@ -2329,6 +2335,63 @@ $('bKopie').onclick=async()=>{
   }catch(err){alert('PDF konnte nicht erstellt werden: '+err.message)}
   btn.disabled=false;btn.textContent='📧 PDF erstellen & an Kunden senden';
 };
+
+
+/* ---------- Kennzahlen ---------- */
+function kpiOf(rs){
+  const st=stats(rs),firms=new Set(),mach=new Set();
+  rs.forEach(r=>{const c=custKey(r);if(!c)return;firms.add(c);const m=(r.serial||r.anlage||'').trim().toLowerCase();if(m)mach.add(c+'|'+m)});
+  return{...st,firmen:firms.size,masch:mach.size,firmSet:firms};
+}
+function renderKpi(){
+  const sel=$('kJahr'),yrs=[...new Set(reports.map(r=>(period(r)[0]||'').slice(0,4)).filter(Boolean).concat([today().slice(0,4)]))].sort().reverse();
+  const cur0=sel.value&&yrs.includes(sel.value)?sel.value:yrs[0];
+  sel.innerHTML=yrs.map(y=>`<option>${y}</option>`).join('');sel.value=cur0;
+  const Y=+cur0,withOpen=$('kOpen').checked,ok=r=>withOpen||r.status!=='Offen';
+  const inY=y=>reports.filter(r=>(period(r)[0]||'').slice(0,4)===String(y)&&ok(r));
+  const rs=inY(Y),pv=inY(Y-1),a=kpiOf(rs),b=kpiOf(pv);
+  const e=n=>n.toLocaleString('de-DE',{maximumFractionDigits:0}),dl=(x,y)=>y>0?`<small style="color:${x>=y?'var(--ok)':'var(--bad)'}">${x>=y?'▲':'▼'} ${Math.abs(Math.round((x-y)/y*100))} % ggü. ${Y-1}</small>`:`<small>${Y-1}: –</small>`;
+  const kt=[];
+  const tile=(l,v,x,y)=>{kt.push([l,v,y>0?`${x>=y?'+':'−'}${Math.abs(Math.round((x-y)/y*100))} % ggü. ${Y-1}`:`${Y-1}: –`]);return `<div style="background:#f4f8fc;border:1px solid var(--line);border-radius:10px;padding:10px 12px"><div style="font-size:12px;color:var(--mut)">${l}</div><div style="font-size:24px;font-weight:700;color:var(--pri)">${v}</div>${dl(x,y)}</div>`};
+  const newF=alive(firmen).filter(f=>(f.created||'').slice(0,4)===String(Y)).length;
+  let h=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+    ${tile('Geleistete Einsätze (Berichte)',e(a.n),a.n,b.n)}${tile('Einsatztage',e(a.tage),a.tage,b.tage)}${tile('Betreute Firmen',e(a.firmen),a.firmen,b.firmen)}${tile('Betreute Maschinen',e(a.masch),a.masch,b.masch)}
+    ${tile('Arbeitsstunden',h1(a.arb),a.arb,b.arb)}${tile('Fahrzeit Std.',h1(a.fz),a.fz,b.fz)}${tile('Kilometer',e(a.km),a.km,b.km)}${tile('Umsatz netto',e(a.net)+' €',a.net,b.net)}</div>
+    <p class="hint" style="margin:8px 0 0">Neue Firmen im Stamm ${Y}: <b>${newF}</b> · Gezählt wird nach dem ersten Einsatztag${withOpen?'':' (ohne Berichte mit Status „Offen“)'}.</p>`;
+  const mon=[...Array(12)].map((_,i)=>rs.filter(r=>+(period(r)[0]||'').slice(5,7)===i+1).length),mx=Math.max(1,...mon);
+  h+=`<h3 style="margin:14px 0 6px;font-size:14px">Einsätze pro Monat</h3><div style="display:flex;gap:6px;align-items:flex-end;height:110px">${mon.map((n,i)=>`<div style="flex:1;text-align:center;font-size:11px"><div style="font-weight:600">${n||''}</div><div title="${n} Einsätze" style="background:#4fb3e6;border-radius:4px 4px 0 0;height:${Math.round(n/mx*70)}px;min-height:${n?2:0}px"></div><div style="color:var(--mut)">${['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'][i]}</div></div>`).join('')}</div>`;
+  const cnt=(f)=>{const m={};rs.forEach(r=>{const k=f(r);m[k]=(m[k]||0)+1});return Object.entries(m).sort((x,y)=>y[1]-x[1])};
+  const top=(arr,n)=>arr.slice(0,n).map(([k,v])=>`<tr><td>${esc(k)}</td><td class="r">${v}</td></tr>`).join('')||'<tr><td colspan="2"><small>keine Daten</small></td></tr>';
+  const byF={};rs.forEach(r=>{const f=firmaOf(r),k=f?firmaName(f):(r.kunde||'–');byF[k]=(byF[k]||0)+1});
+  h+=`<div class="grid" style="margin-top:14px;align-items:start"><div><h3 style="margin:0 0 6px;font-size:14px">Nach Art</h3><table class="tbl">${top(cnt(r=>r.art||'–'),8)}</table></div>
+    <div><h3 style="margin:0 0 6px;font-size:14px">Top 5 Firmen</h3><table class="tbl">${top(Object.entries(byF).sort((x,y)=>y[1]-x[1]),5)}</table></div>
+    <div><h3 style="margin:0 0 6px;font-size:14px">Nach Techniker</h3><table class="tbl">${top(cnt(r=>r.techniker||'–'),8)}</table></div></div>`;
+  $('oKpi').innerHTML=h;
+  kpiLast={Y,withOpen,kt,mon,newF,art:cnt(r=>r.art||'–'),firm:Object.entries(byF).sort((x,y)=>y[1]-x[1]).slice(0,5),tech:cnt(r=>r.techniker||'–')};
+}
+let kpiLast=null;
+const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+$('bKCsv').onclick=()=>{
+  const k=kpiLast;if(!k)return;const rows=[];
+  k.kt.forEach(t=>rows.push(['Kennzahl',t[0],t[1],t[2]]));rows.push(['Kennzahl','Neue Firmen im Stamm',k.newF,'']);
+  k.mon.forEach((n,i)=>rows.push(['Einsätze pro Monat',MON[i],n,'']));
+  k.art.forEach(([a,n])=>rows.push(['Nach Art',a,n,'']));k.firm.forEach(([a,n])=>rows.push(['Top 5 Firmen',a,n,'']));k.tech.forEach(([a,n])=>rows.push(['Nach Techniker',a,n,'']));
+  csvDownload(`kennzahlen_${k.Y}.csv`,['Bereich','Eintrag','Wert','Vergleich'],rows);
+};
+$('bKPdf').onclick=async()=>{
+  const k=kpiLast;if(!k)return;const b=$('bKPdf');b.disabled=true;b.textContent='PDF wird erstellt …';
+  try{
+    const tb=(h,a)=>`<table class="z"><tr><th>${h}</th><th class="r" style="width:20%">Einsätze</th></tr>${a.map(([x,n])=>`<tr><td>${esc(x)}</td><td class="r">${n}</td></tr>`).join('')||'<tr><td colspan="2">–</td></tr>'}</table>`;
+    const html=`<img class="plogo" src="${LOGO}"><h1>Kennzahlen ${k.Y}</h1><div class="meta">Stand ${fmtDT(nowIso())}${k.withOpen?' · inkl. offener Berichte':' · ohne Berichte mit Status „Offen“'}</div>
+    <h2>Überblick</h2><table class="z"><tr><th>Kennzahl</th><th class="r">${k.Y}</th><th class="r">Vergleich zum Vorjahr</th></tr>${k.kt.map(t=>`<tr><td>${esc(t[0])}</td><td class="r"><b>${esc(String(t[1]))}</b></td><td class="r">${esc(t[2])}</td></tr>`).join('')}<tr><td>Neue Firmen im Stamm</td><td class="r"><b>${k.newF}</b></td><td></td></tr></table>
+    <h2>Einsätze pro Monat</h2><table class="z"><tr>${MON.map(m=>`<th class="r" style="width:auto">${m}</th>`).join('')}</tr><tr>${k.mon.map(n=>`<td class="r">${n}</td>`).join('')}</tr></table>
+    <h2>Nach Art</h2>${tb('Art',k.art)}<h2>Top 5 Firmen</h2>${tb('Firma',k.firm)}<h2>Nach Techniker</h2>${tb('Techniker',k.tech)}`;
+    const blob=pdfFromJpegs(await htmlToJpegs(html,PCSS.replace(/@media print[\s\S]*$/,'')));
+    download(`Kennzahlen_${k.Y}.pdf`,blob,'application/pdf');
+  }catch(err){alert('PDF konnte nicht erstellt werden: '+err.message)}
+  b.disabled=false;b.textContent='Als PDF speichern';
+};
+$('kJahr').onchange=$('kOpen').onchange=renderKpi;
 
 // Voreinstellung Auswertung
 $('tPreset').value='month';[$('tFrom').value,$('tTo').value]=perDates('month');
