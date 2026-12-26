@@ -270,6 +270,7 @@ details.card[open]>summary{margin-bottom:10px}
       <div class="grid">
         <div><label>Bezeichnung</label><input id="anlage"></div>
         <div><label>Seriennummer</label><input id="serial"></div>
+        <div><label>Betriebsstunden (Zählerstand, h)</label><input id="bh" inputmode="decimal" placeholder="z. B. 12450"><div class="hint" id="bhHint" style="margin:3px 0 0"></div></div>
         <div><label>Nächste Wartung fällig am</label><input id="naechsteWartung" type="date"></div>
       </div>
       <div class="row" style="margin-top:8px"><span class="hint">Schnellwahl ab Einsatzende:</span><button type="button" class="btn sec sm" data-wm="6">+ 6 Monate</button><button type="button" class="btn sec sm" data-wm="12">+ 12 Monate</button></div>
@@ -724,7 +725,7 @@ function nextNr(){
   reports.forEach(r=>{if((r.nr||'').startsWith(pre)){const n=parseInt(r.nr.slice(pre.length),10);if(n>max)max=n}});
   return pre+String(max+1).padStart(4,'0');
 }
-const F=['nr','datum','techniker','auftrag','art','status','kunde','kundennr','ansprechpartner','adresse','telefon','anlage','serial','naechsteWartung','fehler','arbeiten','notizen','intern'];
+const F=['nr','datum','techniker','auftrag','art','status','kunde','kundennr','ansprechpartner','adresse','telefon','anlage','serial','bh','naechsteWartung','fehler','arbeiten','notizen','intern'];
 
 function addMat(b='',m='',p='',a='',e=''){
   const d=document.createElement('div');d.className='mat';
@@ -839,7 +840,7 @@ function openForm(r,preset){
   (r&&r.material&&r.material.length?r.material:[{b:'',m:'',p:''}]).forEach(x=>addMat(x.b,x.m,x.p,x.a,x.e));
   $('kopieOn').checked=!!(r&&r.kopie);$('kopieAn').value=r&&r.kopieAn||'';kopieUI();
   chk=r&&r.check?JSON.parse(JSON.stringify(r.check)):{tpl:'',items:[]};chkFill();renderChk();
-  fotos=r?[...(r.fotos||[])]:[];renderPhotos();dokus=r?[...(r.dateien||[])]:[];renderDok();
+  fotos=r?[...(r.fotos||[])]:[];renderPhotos();dokus=r?[...(r.dateien||[])]:[];renderDok();bhHint();
   standort=r&&r.standort?{...r.standort}:null;renderGeo();updMeta(r);
   $('sigName').value=r?r.sigName||'':'';
   const fo=r?(firmaById(r.firmaId)||firmaOf(r)):null;
@@ -884,7 +885,7 @@ async function saveCur(){
   const old=i>=0?reports[i]:null;
   if(i>=0)reports[i]=o;else reports.push(o);
   localStorage.setItem('sb_techniker',o.techniker);
-  await persist();
+  await persist();await updMachBH(o);
   const ex=[];
   if(old){
     if(JSON.stringify(old.tage)!==JSON.stringify(o.tage)&&JSON.stringify(getTage(old))!==JSON.stringify(o.tage))ex.push('Zeiten geändert');
@@ -995,7 +996,7 @@ function reportBody(r){
   const mat=(r.material||[]).map(x=>`<tr><td>${x.a?'<small>'+esc(x.a)+'</small> ':''}${esc(x.b)}</td><td style="width:90px">${esc(x.m)}${x.m&&x.e?' '+esc(x.e):''}</td></tr>`).join('')||'<tr><td colspan="2">–</td></tr>';
   const kv=(k,v)=>`<tr><th>${k}</th><td>${esc(v)||'&nbsp;'}</td></tr>`;
   return `<img class="plogo" src="${LOGO}"><h1>Servicebericht ${esc(r.nr)}</h1><div>${periodTxt(r)} · ${esc(r.art)} · Status: ${esc(r.status)}</div><div class="meta">${metaTxt(r)}</div>
-  <h2>Auftrag</h2><table>${kv('Techniker',r.techniker)}${kv('Auftragsnummer',r.auftrag)}${kv('Kunde',r.kunde)}${kv('Kundennummer',r.kundennr)}${kv('Ansprechpartner',r.ansprechpartner)}${kv('Adresse',r.adresse)}${kv('Telefon',r.telefon)}${kv('Anlage / Gerät',r.anlage)}${kv('Seriennummer',r.serial)}${kv('Nächste Wartung',fmtDate(r.naechsteWartung))}${r.standort?kv('Standort (GPS)',`${r.standort.lat.toFixed(5)}, ${r.standort.lon.toFixed(5)} · erfasst ${fmtDT(r.standort.ts)}`):''}</table>
+  <h2>Auftrag</h2><table>${kv('Techniker',r.techniker)}${kv('Auftragsnummer',r.auftrag)}${kv('Kunde',r.kunde)}${kv('Kundennummer',r.kundennr)}${kv('Ansprechpartner',r.ansprechpartner)}${kv('Adresse',r.adresse)}${kv('Telefon',r.telefon)}${kv('Anlage / Gerät',r.anlage)}${kv('Seriennummer',r.serial)}${kv('Betriebsstunden',r.bh?r.bh+' h':'')}${kv('Nächste Wartung',fmtDate(r.naechsteWartung))}${r.standort?kv('Standort (GPS)',`${r.standort.lat.toFixed(5)}, ${r.standort.lon.toFixed(5)} · erfasst ${fmtDT(r.standort.ts)}`):''}</table>
   <h2>Zeiten</h2>${zeitenTable(r)}
   <h2>Fehlerbeschreibung</h2><div class="box">${esc(r.fehler)}</div>
   <h2>Durchgeführte Arbeiten</h2><div class="box">${esc(r.arbeiten)}</div>
@@ -1131,7 +1132,7 @@ function val(r,k){
 }
 $('bCsv').onclick=()=>{
   if(!reports.length)return toast('Keine Berichte');
-  const cols=[['nr','Nummer'],['datum','Datum'],['techniker','Techniker'],['auftrag','Auftrag'],['art','Art'],['status','Status'],['kunde','Kunde'],['kundennr','Kundennr'],['ansprechpartner','Ansprechpartner'],['adresse','Adresse'],['telefon','Telefon'],['anlage','Anlage'],['serial','Seriennr'],['_von','Datum_von'],['_bis','Datum_bis'],['_tage','Tage'],['_an','Anfahrt_Min'],['_arb','Arbeitszeit_Min'],['_rue','Rueckfahrt_Min'],['_km','Fahrstrecke_km'],['fehler','Fehler'],['arbeiten','Arbeiten'],['notizen','Hinweise'],['naechsteWartung','Naechste_Wartung'],['intern','Interne_Notiz'],['_cr','Erstellt'],['_crk','Erstellt_von'],['_up','Geaendert'],['_upk','Geaendert_von'],['_geo','Standort'],['abgerechnetAm','Abgerechnet_am']];
+  const cols=[['nr','Nummer'],['datum','Datum'],['techniker','Techniker'],['auftrag','Auftrag'],['art','Art'],['status','Status'],['kunde','Kunde'],['kundennr','Kundennr'],['ansprechpartner','Ansprechpartner'],['adresse','Adresse'],['telefon','Telefon'],['anlage','Anlage'],['serial','Seriennr'],['bh','Betriebsstunden'],['_von','Datum_von'],['_bis','Datum_bis'],['_tage','Tage'],['_an','Anfahrt_Min'],['_arb','Arbeitszeit_Min'],['_rue','Rueckfahrt_Min'],['_km','Fahrstrecke_km'],['fehler','Fehler'],['arbeiten','Arbeiten'],['notizen','Hinweise'],['naechsteWartung','Naechste_Wartung'],['intern','Interne_Notiz'],['_cr','Erstellt'],['_crk','Erstellt_von'],['_up','Geaendert'],['_upk','Geaendert_von'],['_geo','Standort'],['abgerechnetAm','Abgerechnet_am']];
   const lines=[cols.map(x=>cell(x[1])).concat(cell('Material')).join(';')];
   reports.slice().sort((a,b)=>(a.datum||'').localeCompare(b.datum||'')).forEach(r=>
     lines.push(cols.map(x=>cell(val(r,x[0]))).concat(cell((r.material||[]).map(m=>m.m+' x '+m.b).join(' | '))).join(';')));
@@ -1406,7 +1407,7 @@ async function renderBackupInfo(){
 const FD=[['name','Firmierung (vollständiger Firmenname) *'],['zusatz','Zusatz / Abteilung / Niederlassung'],['nr','Kundennummer (Sage)'],['strasse','Straße + Hausnr.'],['plz','PLZ'],['ort','Ort'],['land','Land'],['telefon','Telefon'],['email','E-Mail'],['web','Webseite'],['ustId','USt-IdNr.'],['steuernr','Steuernummer'],['hrb','Handelsregister (Gericht, HRB)'],['gf','Geschäftsführer / Inhaber'],['rechnungsEmail','E-Mail für Rechnungen'],['zahlung','Zahlungsbedingung (leer = Standard aus Einstellungen)'],['rechnungsadresse','Abweichende Rechnungsadresse (je Zeile)','t'],['notizen','Notizen','t']];
 const SUB={
   kontakte:{t:'Kontakt',def:[['name','Name *'],['funktion','Funktion / Abteilung'],['telefon','Telefon'],['mobil','Mobil'],['email','E-Mail'],['notiz','Notiz','t']]},
-  maschinen:{t:'Maschine',def:[['bezeichnung','Bezeichnung *'],['hersteller','Hersteller'],['typ','Typ / Modell'],['serial','Seriennummer'],['baujahr','Baujahr'],['standort','Standort / Halle'],['intervall','Wartungsintervall (Monate)','s',['','1','3','6','12','24','36']],['wStart','Erste Wartung fällig am (bei Intervall)','d'],['notiz','Notiz','t']]}
+  maschinen:{t:'Maschine',def:[['bezeichnung','Bezeichnung *'],['hersteller','Hersteller'],['typ','Typ / Modell'],['serial','Seriennummer'],['baujahr','Baujahr'],['standort','Standort / Halle'],['bh','Betriebsstunden (Stand, h)'],['bhDatum','Betriebsstunden-Stand vom','d'],['intervall','Wartungsintervall (Monate)','s',['','1','3','6','12','24','36']],['wStart','Erste Wartung fällig am (bei Intervall)','d'],['notiz','Notiz','t']]}
 };
 let webRes=[],pendingGeo=null;
 function osmToFirma(x){
@@ -1631,13 +1632,13 @@ function renderFD(){
     h+=`<div class="row" style="margin-bottom:10px"><button class="btn sec sm" data-a="add">+ ${S.t}</button></div>`;
     if(fEdit&&fEdit.kind===fTab){
       const it=fEdit.id==='new'?{}:(f[fTab].find(x=>x.id===fEdit.id)||{});
-      h+=`<div class="card" style="background:#f7f9fc"><h2>${S.t} ${fEdit.id==='new'?'anlegen':'bearbeiten'}</h2><div class="grid">${fieldsHTML(S.def,it,'fi_')}</div>${fTab==='maschinen'?(fEdit.id==='new'?'<p class="hint" style="margin:10px 0 0">📎 Dateien und Bilder lassen sich anhängen, sobald die Maschine gespeichert ist.</p>':`<h2 style="margin-top:14px">📎 Dateien und Bilder zur Maschine</h2>${fileBar(fEdit.id)}<div data-gal="${fEdit.id}">${galHTML(f,fEdit.id)}</div>`):''}${fEdit.id==='new'?'':`<p class="hint" style="margin:8px 0 0">${esc(stampTxt(it))}</p>`}<div class="row" style="margin-top:10px"><button class="btn sm" data-a="isave">Speichern</button><button class="btn sec sm" data-a="icancel">Abbrechen</button>${fEdit.id==='new'?'':'<button class="btn del sm" data-a="idel">Löschen</button>'}</div></div>`;
+      h+=`<div class="card" style="background:#f7f9fc"><h2>${S.t} ${fEdit.id==='new'?'anlegen':'bearbeiten'}</h2><div class="grid">${fieldsHTML(S.def,it,'fi_')}</div>${fTab==='maschinen'&&fEdit.id!=='new'&&bhHistory(f,it).length?`<h2 style="margin-top:14px">⏱ Betriebsstunden-Verlauf (aus Berichten)</h2><div class="scroll"><table class="tbl"><tr><th>Datum</th><th>Bericht</th><th class="r">Stand (h)</th></tr>${bhHistory(f,it).map(x=>`<tr><td>${fmtDate(x.d)}</td><td>${esc(x.nr)}</td><td class="r">${esc(x.v)}</td></tr>`).join('')}</table></div>`:''}${fTab==='maschinen'?(fEdit.id==='new'?'<p class="hint" style="margin:10px 0 0">📎 Dateien und Bilder lassen sich anhängen, sobald die Maschine gespeichert ist.</p>':`<h2 style="margin-top:14px">📎 Dateien und Bilder zur Maschine</h2>${fileBar(fEdit.id)}<div data-gal="${fEdit.id}">${galHTML(f,fEdit.id)}</div>`):''}${fEdit.id==='new'?'':`<p class="hint" style="margin:8px 0 0">${esc(stampTxt(it))}</p>`}<div class="row" style="margin-top:10px"><button class="btn sm" data-a="isave">Speichern</button><button class="btn sec sm" data-a="icancel">Abbrechen</button>${fEdit.id==='new'?'':'<button class="btn del sm" data-a="idel">Löschen</button>'}</div></div>`;
     }
     if(fTab==='kontakte')
       h+=L.length?`<div class="scroll"><table class="tbl"><tr><th>Name</th><th>Funktion</th><th>Telefon</th><th>Mobil</th><th>E-Mail</th><th>Geändert</th></tr>${L.map(k=>`<tr class="clk" data-a="edit" data-i="${k.id}"><td>${esc(k.name)}</td><td>${esc(k.funktion)}</td><td>${esc(k.telefon)}</td><td>${esc(k.mobil)}</td><td>${esc(k.email)}</td><td><small>${k.updated?fmtDate(k.updated.slice(0,10)):''} ${esc(k.geaendertVon||'')}</small></td></tr>`).join('')}</table></div>`:'<div class="empty">Noch keine Kontakte.</div>';
     else
-      h+=L.length?`<div class="scroll"><table class="tbl"><tr><th>Maschine</th><th>Serien-Nr.</th><th>Standort</th><th>Letzter Einsatz</th><th>Nächste Wartung</th><th>Geändert</th><th></th></tr>${L.map(m=>{const w=machWart(rs,m),dd=w.due?daysFrom(w.due):null;
-        return `<tr class="clk" data-a="edit" data-i="${m.id}"><td>${esc(m.bezeichnung)}${m.hersteller||m.typ?'<br><small>'+esc([m.hersteller,m.typ].filter(Boolean).join(' '))+'</small>':''}</td><td>${esc(m.serial)}</td><td>${esc(m.standort)}</td><td>${w.last?fmtDate(w.last):''}</td><td class="${dd!==null&&dd<0?'late':dd!==null&&dd<=30?'soon':''}">${w.due?fmtDate(w.due):''}</td><td><small>${m.updated?fmtDate(m.updated.slice(0,10)):''} ${esc(m.geaendertVon||'')}</small></td><td class="r"><button class="btn sec sm o-only" data-a="masplan" data-i="${m.id}">Einplanen</button> <button class="btn sec sm" data-a="masrep" data-i="${m.id}">Bericht</button></td></tr>`}).join('')}</table></div>`:'<div class="empty">Noch keine Maschinen.</div>';
+      h+=L.length?`<div class="scroll"><table class="tbl"><tr><th>Maschine</th><th>Serien-Nr.</th><th>Standort</th><th>Letzter Einsatz</th><th>Betriebsstd.</th><th>Nächste Wartung</th><th>Geändert</th><th></th></tr>${L.map(m=>{const w=machWart(rs,m),dd=w.due?daysFrom(w.due):null;
+        return `<tr class="clk" data-a="edit" data-i="${m.id}"><td>${esc(m.bezeichnung)}${m.hersteller||m.typ?'<br><small>'+esc([m.hersteller,m.typ].filter(Boolean).join(' '))+'</small>':''}</td><td>${esc(m.serial)}</td><td>${esc(m.standort)}</td><td>${w.last?fmtDate(w.last):''}</td><td>${m.bh?esc(m.bh)+' h'+(m.bhDatum?'<br><small>'+fmtDate(m.bhDatum)+'</small>':''):''}</td><td class="${dd!==null&&dd<0?'late':dd!==null&&dd<=30?'soon':''}">${w.due?fmtDate(w.due):''}</td><td><small>${m.updated?fmtDate(m.updated.slice(0,10)):''} ${esc(m.geaendertVon||'')}</small></td><td class="r"><button class="btn sec sm o-only" data-a="masplan" data-i="${m.id}">Einplanen</button> <button class="btn sec sm" data-a="masrep" data-i="${m.id}">Bericht</button></td></tr>`}).join('')}</table></div>`:'<div class="empty">Noch keine Maschinen.</div>';
   }else if(fTab==='dateien'){
     h+=fileBar('')+`<div data-gal="*">${allFilesHTML(f,rs)}</div>`;
   }else if(fTab==='log'){
@@ -1742,6 +1743,7 @@ $('fDetail').addEventListener('click',async e=>{
   const S=SUB[fTab];
   if(a==='isave'){
     const o=readFields(S.def,'fi_');
+    if(fTab==='maschinen'&&o.bh&&!o.bhDatum)o.bhDatum=today();
     if(!o[S.def[0][0]])return toast('Bitte '+(fTab==='kontakte'?'den Namen':'die Bezeichnung')+' eintragen');
     f[fTab]=f[fTab]||[];
     const nm=S.t+' „'+o[S.def[0][0]]+'“';
@@ -1802,10 +1804,33 @@ function applyFirma(f){
   $('kunde').value=firmaName(f);$('kundennr').value=f.nr||'';$('adresse').value=firmaAddr(f);if(f.telefon)$('telefon').value=f.telefon;
   fillSub();
 }
+const bhNum=v=>{const n=parseFloat(String(v||'').replace(/\./g,'').replace(',','.'));return isNaN(n)?null:n};
+function machOf(r,mid){
+  const f=firmaOf(r);if(!f)return null;const L=alive(f.maschinen);
+  return (mid&&L.find(m=>m.id===mid))||L.find(m=>m.serial&&r.serial&&m.serial===r.serial)||L.find(m=>!m.serial&&r.anlage&&(r.anlage===m.bezeichnung||r.anlage===[m.bezeichnung,m.typ].filter(Boolean).join(' ')))||null;
+}
+function bhHistory(f,m){
+  const rs=reportsOf(f).filter(r=>r.bh&&machOf(r)===m).map(r=>({d:lastDate(r),v:r.bh,nr:r.nr}));
+  return rs.sort((a,b)=>b.d.localeCompare(a.d));
+}
+function bhHint(){
+  const el=$('bhHint');if(!el)return;
+  const f=firmaById($('fFirma').value),m=f&&f.maschinen.find(x=>x.id===$('fMas').value)||machOf({kunde:$('kunde').value,kundennr:$('kundennr').value,firmaId:$('fFirma').value,serial:$('serial').value,anlage:$('anlage').value});
+  el.textContent=m&&m.bh?'Letzter Stand: '+m.bh+' h'+(m.bhDatum?' ('+fmtDate(m.bhDatum)+')':''):'';
+}
+['serial','anlage'].forEach(i=>$(i).addEventListener('input',bhHint));
+async function updMachBH(o){
+  if(!o.bh)return;const f=firmaOf(o),m=f&&machOf(o,($('fMas')||{}).value);if(!m)return;
+  const d=lastDate(o);if(m.bhDatum&&m.bhDatum>d)return;
+  if(m.bh===o.bh&&m.bhDatum===d)return;
+  const old=m.bh;m.bh=o.bh;m.bhDatum=d;stampSet(m);f.updated=nowIso();stampSet(f);
+  logAdd('Firma',f.id,firmaName(f),'Maschine „'+m.bezeichnung+'“ Betriebsstunden',(old||'–')+' → '+o.bh+' h (Bericht '+(o.nr||'')+')');
+  try{await persistFirmen();await persistLog()}catch(e){}
+}
 function applyMas(){
   const f=firmaById($('fFirma').value),m=f&&f.maschinen.find(x=>x.id===$('fMas').value);
   if(m){$('anlage').value=[m.bezeichnung,m.typ].filter(Boolean).join(' ');$('serial').value=m.serial||''}
-  chkSuggest();
+  chkSuggest();bhHint();
 }
 $('fFirma').onchange=()=>{const f=firmaById($('fFirma').value);if(f)applyFirma(f);else fillSub()};
 $('fKon').onchange=()=>{
@@ -2192,7 +2217,7 @@ $('sySend').onclick=async()=>{
 
 /* ---------- Änderungsprotokoll (Log) ---------- */
 const who=()=>kz()||(OFFICE?'BÜRO':'');
-const LBL={nr:'Nr.',datum:'Datum',techniker:'Techniker',auftrag:'Auftrag',art:'Art',status:'Status',kunde:'Kunde',kundennr:'Kundennr.',ansprechpartner:'Ansprechpartner',adresse:'Adresse',telefon:'Telefon',anlage:'Anlage',serial:'Seriennr.',naechsteWartung:'Nächste Wartung',fehler:'Fehlerbeschreibung',arbeiten:'Arbeiten',notizen:'Hinweise',intern:'Interne Notiz',
+const LBL={nr:'Nr.',datum:'Datum',techniker:'Techniker',auftrag:'Auftrag',art:'Art',status:'Status',kunde:'Kunde',kundennr:'Kundennr.',ansprechpartner:'Ansprechpartner',adresse:'Adresse',telefon:'Telefon',anlage:'Anlage',serial:'Seriennr.',bh:'Betriebsstunden',naechsteWartung:'Nächste Wartung',fehler:'Fehlerbeschreibung',arbeiten:'Arbeiten',notizen:'Hinweise',intern:'Interne Notiz',
   name:'Firmierung',zusatz:'Zusatz',nr_:'Kundennr.',strasse:'Straße',plz:'PLZ',ort:'Ort',land:'Land',email:'E-Mail',web:'Web',ustId:'USt-IdNr.',steuernr:'Steuernr.',hrb:'Handelsregister',gf:'Geschäftsführer',rechnungsEmail:'Rechnungs-E-Mail',zahlung:'Zahlungsbedingung',rechnungsadresse:'Rechnungsadresse',notiz:'Notiz',
   intervall:'Intervall (Monate)',wStart:'Erste Wartung',einheit:'Einheit',preis:'Preis',match:'Stichworte',kopie:'PDF-Kopie',kopieAn:'Kopie an',funktion:'Funktion',mobil:'Mobil',bezeichnung:'Bezeichnung',hersteller:'Hersteller',typ:'Typ',baujahr:'Baujahr',standort:'Standort',von:'von',bis:'bis',h:'Std./Tag',masch:'Maschine',kuerzel:'Kürzel',qual:'Qualifikation',stdWoche:'Std./Woche',tageWoche:'Tage/Woche'};
 function diffTxt(a,b,keys){
@@ -2689,6 +2714,7 @@ const HELP=[
 {id:'firmen',t:'Firmen',h:`<p>Der Reiter <b>Firmen</b> ist die Startseite: links die Firmenliste mit Suche, rechts die Details der gewählten Firma.</p>
 <ul><li><b>+ Firma</b> legt eine neue Firma an. Dabei kannst du <b>„Firma im Internet suchen“</b> nutzen: Treffer wählen und Name, Anschrift, Telefon, Web und Koordinaten werden übernommen. USt-IdNr., Steuernummer und Handelsregister trägst du selbst ein. <i>Hinweis: Dafür wird der Suchbegriff an OpenStreetMap gesendet.</i></li>
 <li>Reiter in der Firma: <b>Stammdaten</b> (Firmierung, Anschrift, Steuernummern, Rechnungs-E-Mail, Zahlungsbedingung), <b>Kontakte</b>, <b>Maschinen</b>, <b>Serviceberichte</b>, <b>Dateien</b>, <b>Log</b>.</li>
+<li><b>Betriebsstunden:</b> Die Maschine hat ein Feld „Betriebsstunden (Stand)“ mit Datum. Im Bericht trägst du unter „Anlage / Gerät“ den Zählerstand ein. Beim Speichern übernimmt die Maschine den Stand automatisch (wenn er neuer ist als der gespeicherte), und im Bericht steht beim Feld der letzte bekannte Stand. In der Maschine zeigt ein Verlauf alle Stände aus den Berichten. Der Stand steht auch im gedruckten Bericht und im CSV-Export.</li>
 <li><b>Maschinen:</b> Bezeichnung, Hersteller, Typ, Seriennummer, Standort, <b>Wartungsintervall</b> und „Erste Wartung fällig am“. Die nächste Wartung wird daraus automatisch berechnet. Der Knopf <i>Bericht</i> startet einen Bericht für diese Maschine, <i>Einplanen</i> (Büro) einen Einsatz.</li>
 <li><b>Filter</b> (aufklappbar): <b>PLZ</b> (Anfang, mehrere mit Komma), <b>Maschine/Typ/Hersteller</b> und <b>Umkreis</b> um eine PLZ oder einen Ort in km. Für den Umkreis ermittelt <i>„Koordinaten aller Firmen ermitteln“</i> einmalig die Position jeder Firma (Internet nötig).</li>
 <li><b>Firmen aus Berichten anlegen</b> erzeugt aus vorhandenen Berichten Firmen, Kontakte und Maschinen – praktisch nach dem ersten Import.</li>
